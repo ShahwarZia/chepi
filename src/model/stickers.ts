@@ -1,4 +1,5 @@
 import type { Size } from './canvas'
+import type { Point } from './placement'
 import { type Frame, type FrameGesture, type Limits, mayTouch, moveFrame, type Place } from './polaroids'
 
 /** From the library, or a cut-out of the user that is stored like a photo. */
@@ -14,6 +15,20 @@ export const MAX_IMPORTED = 20
 /** The ones that are kept, the newest first. */
 export function latestImported(stickers: ImportedSticker[]): ImportedSticker[] {
   return [...stickers].sort((a, b) => b.importedAt - a.importedAt).slice(0, MAX_IMPORTED)
+}
+
+/** A sticker that was used in any collage. Each picture is only once in the list. */
+export type RecentSticker = { key: string; picture: StickerPicture; usedAt: number }
+
+export const MAX_RECENT = 20
+
+export function recentSticker(picture: StickerPicture, usedAt: number): RecentSticker {
+  return { key: picture.kind === 'own' ? `own:${picture.id}` : `library:${picture.name}`, picture, usedAt }
+}
+
+/** The ones that are kept, the last used first. */
+export function latestUsed(stickers: RecentSticker[]): RecentSticker[] {
+  return [...stickers].sort((a, b) => b.usedAt - a.usedAt).slice(0, MAX_RECENT)
 }
 
 /** `size` is the long side of the picture, as a fraction of the short side of the canvas. */
@@ -34,14 +49,18 @@ export function stickerPlace({ picture, centerX, centerY, size, angle }: Sticker
   return { frame, photo: frame, angle }
 }
 
-/** A new sticker lies in the middle, or a little beside the ones that were added before. */
-export function addSticker(stickers: Sticker[], id: string, picture: StickerPicture): Sticker[] {
+/**
+ * A new sticker lies at `at`, in fractions of the canvas. Without that it lies in the middle, or a little
+ * beside the ones that were added before.
+ */
+export function addSticker(stickers: Sticker[], id: string, picture: StickerPicture, at?: Point): Sticker[] {
   let center = 0.5
   const isTaken = () =>
     stickers.some(({ centerX, centerY }) => Math.hypot(centerX - center, centerY - center) < 0.02)
   while (isTaken() && center < 0.8) center += 0.05
   const size = picture.kind === 'own' ? OWN_SIZE : LIBRARY_SIZE
-  return [...stickers, { id, picture, centerX: center, centerY: center, size, angle: 0 }]
+  const { x, y } = at ?? { x: center, y: center }
+  return [...stickers, { id, picture, centerX: x, centerY: y, size, angle: 0 }]
 }
 
 /** Nothing changes if no other sticker lies above it: a tap would then be an invisible undo step. */

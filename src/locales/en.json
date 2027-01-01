@@ -57,6 +57,8 @@
     "importedSticker": "Your cut-out {number}",
     "noImported": "Your own stickers appear here.",
     "custom": "Custom",
+    "recent": "Recent",
+    "noRecent": "Stickers you use appear here.",
     "modes": "What to change",
     "share": "Share",
     "frameGroups": "Frame settings",

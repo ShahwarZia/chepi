@@ -1,6 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
 import { type Collage, completeCollage, type OldCollage, pictureIds } from '../model/collage'
-import { type ImportedSticker, latestImported } from '../model/stickers'
+import { type ImportedSticker, latestImported, latestUsed, type RecentSticker } from '../model/stickers'
 import type { OpenedPhoto } from '../photos/openPhoto'
 
 export type StoredCollage = { id: string; changedAt: number; collage: Collage }
@@ -12,7 +12,12 @@ interface ChepiDatabase extends DBSchema {
   pictures: { key: [photoId: string, size: PictureSize]; value: ArrayBuffer }
   /** The imported cut-outs of the whole app. Their pictures are in `pictures`. */
   imported: { key: string; value: ImportedSticker }
+  /** The last used stickers of the whole app. Pictures of own ones are in `pictures`. */
+  recent: { key: string; value: RecentSticker }
 }
+
+/** What a change of a collage adds to the lists of the whole app. */
+export type NewInLists = { imported: ImportedSticker[]; recent: RecentSticker[] }
 
 // The real app and the preview share one storage area. The base path keeps them apart.
 const NAME = `chepi:${import.meta.env.BASE_URL}`
@@ -24,7 +29,7 @@ function database(): Promise<IDBPDatabase<ChepiDatabase>> {
     connection = null
   }
   // iOS sometimes ends the connection of an app in the background. The next use opens a new one.
-  connection ??= openDB<ChepiDatabase>(NAME, 2, {
+  connection ??= openDB<ChepiDatabase>(NAME, 3, {
     async upgrade(db, oldVersion, _, transaction) {
       if (oldVersion < 1) {
         db.createObjectStore('collages', { keyPath: 'id' })
@@ -41,6 +46,7 @@ function database(): Promise<IDBPDatabase<ChepiDatabase>> {
           }
         }
       }
+      if (oldVersion < 3) db.createObjectStore('recent', { keyPath: 'key' })
     },
     terminated: forget,
   }).catch((error: unknown) => {
@@ -54,9 +60,9 @@ function database(): Promise<IDBPDatabase<ChepiDatabase>> {
 export async function saveCollage(
   stored: StoredCollage,
   newPhotos: OpenedPhoto[],
-  newStickers: ImportedSticker[] = [],
+  { imported, recent }: NewInLists = { imported: [], recent: [] },
 ): Promise<void> {
-  const transaction = (await database()).transaction(['collages', 'pictures', 'imported'], 'readwrite')
+  const transaction = (await database()).transaction(['collages', 'pictures', 'imported', 'recent'], 'readwrite')
   const pictures = transaction.objectStore('pictures')
   const requests = [
     ...newPhotos.flatMap(({ id, full, screen, small }) => [
@@ -64,7 +70,8 @@ export async function saveCollage(
       pictures.put(screen, [id, 'screen']),
       pictures.put(small, [id, 'small']),
     ]),
-    ...newStickers.map((sticker) => transaction.objectStore('imported').put(sticker)),
+    ...imported.map((sticker) => transaction.objectStore('imported').put(sticker)),
+    ...recent.map((sticker) => transaction.objectStore('recent').put(sticker)),
     transaction.objectStore('collages').put(stored),
   ]
   // Without this, the browser first reports every request back to the app. If the app is closed in
@@ -85,6 +92,10 @@ export async function loadImported(): Promise<ImportedSticker[]> {
   return latestImported(await (await database()).getAll('imported'))
 }
 
+export async function loadRecent(): Promise<RecentSticker[]> {
+  return latestUsed(await (await database()).getAll('recent'))
+}
+
 export async function loadPicture(photoId: string, size: PictureSize): Promise<ArrayBuffer | undefined> {
   return (await database()).get('pictures', [photoId, size])
 }
@@ -94,21 +105,27 @@ export async function deleteCollage(id: string): Promise<void> {
 }
 
 /**
- * Deletes old imported stickers, and all pictures that neither this list nor a collage uses. Only call this while no collage is open: undo could still
- * bring back a photo that the saved collage no longer contains.
+ * Shortens the lists of stickers, and deletes all pictures that neither these lists nor a collage use.
+ * Only call this while no collage is open: undo could still bring back a photo that the saved collage no
+ * longer contains.
  */
 export async function deleteUnusedPictures(): Promise<void> {
-  const transaction = (await database()).transaction(['collages', 'pictures', 'imported'], 'readwrite')
+  const transaction = (await database()).transaction(['collages', 'pictures', 'imported', 'recent'], 'readwrite')
   const collages = await transaction.objectStore('collages').getAll()
   const imported = transaction.objectStore('imported')
-  const all = await imported.getAll()
-  const kept = new Set(latestImported(all).map(({ id }) => id))
-  const old = all.filter(({ id }) => !kept.has(id))
-  const used = new Set([...kept, ...collages.flatMap(({ collage }) => pictureIds(collage))])
+  const recent = transaction.objectStore('recent')
+  const keptImported = new Set(latestImported(await imported.getAll()).map(({ id }) => id))
+  const keptRecent = latestUsed(await recent.getAll())
+  const recentKeys = new Set(keptRecent.map(({ key }) => key))
+  const recentIds = keptRecent.flatMap(({ picture }) => (picture.kind === 'own' ? [picture.id] : []))
+  const oldImported = (await imported.getAllKeys()).filter((id) => !keptImported.has(id))
+  const oldRecent = (await recent.getAllKeys()).filter((key) => !recentKeys.has(key))
+  const used = new Set([...keptImported, ...recentIds, ...collages.flatMap(({ collage }) => pictureIds(collage))])
   const pictures = transaction.objectStore('pictures')
   const unused = (await pictures.getAllKeys()).filter(([photoId]) => !used.has(photoId))
   await Promise.all([
-    ...old.map(({ id }) => imported.delete(id)),
+    ...oldImported.map((id) => imported.delete(id)),
+    ...oldRecent.map((key) => recent.delete(key)),
     ...unused.map((key) => pictures.delete(key)),
     transaction.done,
   ])
