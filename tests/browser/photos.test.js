@@ -46,7 +46,6 @@ test('9 photos with 24 megapixels appear one after another and the app stays smo
   await page.getByRole('button', { name: 'Shape' }).tap()
   await page.getByRole('button', { name: '1:1' }).tap()
   expect(await photosOnStage(page).count()).toBeLessThan(9)
-  await page.getByRole('button', { name: 'Done' }).tap()
 
   await expect.poll(() => photosOnStage(page).count(), { timeout: 60_000 }).toBe(9)
   const { longest, seen } = await page.evaluate(() => ({ longest: window.longest, seen: window.seen }))
@@ -107,18 +106,15 @@ test('a waiting photo swaps with a photo or fills an empty slot, in one undo ste
   await page.goto(REAL)
   await pick(page, button('Pick photos'), await samplePhotos(browser, 4))
   await button('Layout 1').tap()
-  await button('Save').waitFor()
+  await button('Share').waitFor()
   await button('Frames').tap()
-  await button('Layout').tap()
-  await button('2 photos').tap()
-  await button('Layout 1').tap()
-  await button('Done').tap()
+  await button('2 photos, layout 1').tap()
   const state = () =>
     page.evaluate(() => [
       [...document.querySelectorAll('.stage svg > *:not(:first-child)')]
         .filter((place) => place.matches('g, .empty'))
         .map((place) => place.querySelector('image')?.getAttribute('href') ?? null),
-      [...document.querySelectorAll('.tray img')].map((image) => image.src),
+      [...document.querySelectorAll('.strip img')].map((image) => image.src),
     ])
   const [[a, b], [c, d]] = await state()
   expect(new Set([a, b, c, d]).size).toBe(4)
@@ -141,7 +137,6 @@ test('a waiting photo swaps with a photo or fills an empty slot, in one undo ste
   await button('Pictures').tap()
   await button('Photo 1').tap()
   await button('Remove').tap()
-  await button('Frames').tap()
   await button('Waiting photo 2').tap()
   await button('Add a photo').tap()
   expect(await state()).toEqual([[d, c], [b]])
@@ -163,15 +158,13 @@ test('start with a layout, change layout and shape, extra photos wait in the tra
     await pick(page, page.getByRole('button', { name: 'Add a photo' }).first(), [photo])
     await expect.poll(() => photosOnStage(page).count()).toBe(photos.indexOf(photo) + 1)
   }
+  await page.locator('.strip').waitFor({ state: 'detached' })
 
   await page.getByRole('button', { name: 'Frames' }).tap()
-  await page.getByRole('button', { name: 'Layout', exact: true }).tap()
-  await page.getByRole('button', { name: '1 photo', exact: true }).tap()
-  await page.getByRole('button', { name: 'Layout 1' }).tap()
+  await page.getByRole('button', { name: '1 photo, layout 1' }).tap()
   await page.getByText('2 photos waiting').waitFor()
   expect(await photosOnStage(page).count()).toBe(1)
-  await page.getByRole('button', { name: '4 photos' }).tap()
-  await page.getByRole('button', { name: 'Layout 1' }).tap()
+  await page.getByRole('button', { name: '4 photos, layout 1' }).tap()
   expect(await photosOnStage(page).count()).toBe(3)
   expect(await page.getByText('photos waiting').count()).toBe(0)
   expect(page.problems).toEqual([])

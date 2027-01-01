@@ -2,7 +2,7 @@
   <div class="stage" v-on="gestures.on" @click="editor.select(null)" @click.capture="gestures.clickCapture">
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
-      <template v-if="editor.mode === 'stickers'">
+      <template v-if="editor.mode === 'stickers' && editor.selectedWaiting === null">
         <button
           v-for="({ id, label, style }, index) in stickers"
           :key="id"
@@ -50,7 +50,7 @@
       />
       <div ref="frame" class="measure" />
     </CanvasFrame>
-    <PhotoInput ref="input" @click.stop @pick="addPicked" />
+    <PhotoInput ref="input" multiple @click.stop @pick="editor.addPhotosFrom($event, slotToFill)" />
   </div>
 </template>
 
@@ -108,9 +108,8 @@ const places = computed(() => {
 })
 
 const isFree = computed(() => collage.arrangement.direction === 'free')
-const canMoveFrames = computed(() => editor.mode === 'frames' && editor.framesPanel === null)
-const canMoveLines = computed(() => canMoveFrames.value && !isFree.value)
-const canMovePolaroids = computed(() => canMoveFrames.value && isFree.value)
+const canMoveLines = computed(() => editor.mode === 'frames' && !isFree.value)
+const canMovePolaroids = computed(() => editor.mode === 'frames' && isFree.value)
 
 const selectedPolaroid = computed(() => {
   const place = editor.selectedFrame === null ? undefined : collagePlaces(collage)[editor.selectedFrame]
@@ -178,17 +177,13 @@ function tap(slot: number) {
   slotToFill = slot
   input.value?.open()
 }
-
-function addPicked([file]: File[]) {
-  if (file) editor.addPhotoFrom(file, slotToFill)
-}
 </script>
 
 <style scoped>
 .stage {
   flex: 1;
   min-height: 0;
-  padding: 16px;
+  padding: 12px;
   background: var(--grey-2);
   /* Polaroids and stickers may reach over the edge, but not over the buttons around the collage. */
   overflow: clip;

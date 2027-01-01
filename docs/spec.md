@@ -1,4 +1,4 @@
-# Chepi: specification, version 1
+# Chepi: specification, version 2
 
 "Chepi" is the small piece of paper that patches a torn kite. The app does the same with photos: it sticks pieces together.
 
@@ -13,7 +13,7 @@
 - **Offline:** the app opens and works without internet after the first visit.
 - **Target device:** iPhone 17 Pro with iOS 27. Also tested on iPhone 13 Pro. Portrait phone screens come first. On wider screens the app stays centred and keeps its phone width.
 - **Language:** English only, all texts in `src/locales/en.json`.
-- **Extendable:** later versions add text, photo editing and AI that runs locally. Do not build these now, but do not block them.
+- **Extendable:** later versions add photo editing and AI that runs locally. Do not build these now, but do not block them.
 
 ### Libraries
 
@@ -25,6 +25,7 @@
 | idb | Storage in IndexedDB |
 | vite-plugin-pwa | Home screen app and offline use |
 | @fontsource-variable/hanken-grotesk | The font, shipped with the app |
+| @fontsource/caveat, @fontsource/dm-serif-display, @fontsource/lobster, @fontsource/rubik-mono-one, @fontsource/special-elite | From phase 12: fonts for texts on the collage. Only the Latin files. They work offline, and their licence texts stay in the repo |
 | vitest | Tests |
 | playwright-core | Only for development: checks in the installed Chrome |
 
@@ -46,7 +47,7 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ## 2. Look
 
-See `docs/design.png`.
+`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour.
 
 - One warm grey in five shades separates the areas: `#f1f0ee`, `#e5e4e0`, `#d8d5d0`, `#c7c4bc`, `#b5b0a6`. No borders and no shadows between areas.
 - Text and main buttons: `#1f1d19`. Text on main buttons: `#ffffff`.
@@ -90,23 +91,52 @@ See `docs/design.png`.
 - Stored as a JPEG copy, at most 3000 px on the long side, quality 0.9. The rotation from the camera is respected.
 - A photo that cannot be opened gives a clear message. The others continue.
 
-### 3.3 Modes
+### 3.3 Modes and menu
 
-A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves its own items. Modes that are not built yet are hidden.
+A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items. What is not built yet is hidden: Recent until phase 10, Pattern until phase 11, Text until phase 12.
+
+**Rule for every mode:** choices on top, groups in the bottom row. No sub-menus and no Done button. Three looks with three meanings:
+
+- Round icon with a label: does something (Remove).
+- Tile: changes the collage at once.
+- Word in the bottom row: only switches the group.
+
+**Sizes at 390 px width**
+
+| Part | Size |
+|---|---|
+| Mode toggle | 52 px high |
+| Panel | 148 px plus the safe area at the bottom, 12 px padding on top |
+| Choices | 76 px high, 16 px side padding, rows can be swiped |
+| Groups | 44 px high, 15 px text, 12 px side padding, 2 px gap, radius 12 px, centred. In Stickers 14 px side padding, starting left, can be swiped |
+| Active group | `#e5e4e0` and weight 600 |
+| Chosen tile | 3 px ring in `#1f1d19` |
+| Labels below icons and tiles | 14 px, weight 500 |
+
+**Header:** back, undo and redo exactly in the middle, share icon on the right (44 x 44 px, square with an arrow up).
+
+**Strip for waiting photos:** 56 px between collage and mode toggle, in every mode, only visible when needed. It shows the tray and "Opening photo 3 of 9".
 
 ### 3.4 Pictures mode
 
-- Tapping a photo selects it and shows **Replace, Swap, Remove**.
+- Nothing selected: two lines centred in the whole panel: "Tap a photo to change it." and "Drag to move, pinch to zoom."
+- Tapping a photo selects it and shows **Replace, Swap, Remove** as circles of 56 px in `#e5e4e0` with 28 px icons, 28 px apart, centred in the whole panel. No text below them.
 - One finger moves the photo inside its frame, two fingers zoom, from 1x to 4x.
 - The photo always fills its frame. It is never stretched, and no empty area can appear.
 - At 1x it only moves along its longer side. When zoomed in, it moves in every direction.
 - When a slot changes size, the chosen centre point stays in the middle whenever possible.
-- **Swap:** tap Swap, then the other photo. Tapping Swap again cancels.
-- **Remove:** the slot stays and shows a plus. Tapping it adds a photo.
+- **Swap:** tap Swap, then the other photo. Meanwhile a line below the buttons says "Tap the photo to swap with." Tapping Swap again cancels.
+- **Remove:** the slot stays and shows a plus. Tapping it adds photos.
+- **Several photos:** tapping an empty place lets the user choose several photos. The first goes into that place, the others into the other empty places in reading order, the rest into the tray. One trip to the library is one undo step. Replace and own stickers still take one picture.
+- **At most 9 photos per collage**, including the tray. If more are chosen, the first ones are used and a message says so.
 
 ### 3.5 Frames mode, grids
 
-- Shows **Layout, Shape, Style**.
+Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can always be moved in Frames mode, whatever group is open.
+
+- **Layout:** one row with all layouts, tiles of 56 x 70 px. "1 photo", "2 photos" and so on stand in the row before their layouts. It opens at the current layout.
+- **Shape:** the five shapes as white tiles with their name below.
+- **Borders, Colour, Pattern:** see 3.8.
 - Dragging a line changes only that row (or that column, in column layouts). The line between rows moves across the full width.
 - A line snaps to the matching line of a neighbouring row within 5 px on screen and shows a guide. Outside 5 px, any gap stays.
 - Snapped lines are not joined. They can be pulled apart again.
@@ -124,31 +154,59 @@ A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves
 - **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo. An iPhone draws them correctly in the saved picture.
 - **Amount:** 100, in the groups Party, Love, Nature, Food and Decoration. The list is in `src/stickers/library.ts`.
 - **Own stickers:** PNGs with a transparent background, stored as PNGs of at most 2000 px on the long side. A picture without transparency gives a message.
-- **Cut-outs:** copied in the Photos app, then added with a **Paste** button. Backup: choose a saved cut-out.
+- **Cut-outs:** copied in the Photos app, then added with the tile **Paste**. Backup: the tile **Photos** to choose a saved cut-out. Both are 72 x 68 px and only stand in Custom.
+- **Custom:** the first group. It shows Paste and Photos, then the last 20 imported stickers, newest first. Tapping one adds it again. While there are none, a short text next to the two tiles says that they appear here.
+  - The list belongs to the whole app, not to one collage. Cut-outs from older collages are in it too.
+  - Its pictures stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
+- Stickers opens in Party until phase 10.
+- **Recent (phase 10):** a group before Custom. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here.
+  - The list belongs to the whole app, not to one collage.
+  - Pictures of own stickers in this list stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
+- **Dragging (test in phase 10):** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste. If iOS does not allow it in a home screen app, it is removed again.
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button.
 
-### 3.8 Style
+### 3.8 Borders, colour and pattern
 
-Behind the **Style** button, for the whole collage:
+For the whole collage, in Frames mode:
 
-- **Grids:** sliders for space between photos and outer edge (0 to 6 percent of the short side) and round corners (0 to 10 percent).
-- **Colour:** one colour for lines, edge and background. Eight ready-made colours plus a free picker: white `#ffffff`, cream `#f6efe2`, warm grey `#c7c4bc`, black `#1f1d19`, blush `#f2cfd0`, kite red `#b93a58`, sage `#a9bda0`, night blue `#2f4358`.
-- **Polaroids:** only the background colour. Frames stay white, with a soft shadow.
+- **Borders:** three sliders side by side: **Between** and **Outside** (0 to 6 percent of the short side) and **Corners** (0 to 10 percent). Hidden for Polaroids.
+- **Colour:** one colour for lines, edge and background. Eight ready-made colours plus a free picker, as nine circles of 34 px in one row, without swiping, each with a 2 px ring in `#b5b0a6`: white `#ffffff`, cream `#f6efe2`, warm grey `#c7c4bc`, black `#1f1d19`, blush `#f2cfd0`, kite red `#b93a58`, sage `#a9bda0`, night blue `#2f4358`.
+- **Polaroids:** frames stay white, with a soft shadow. Only the background behind them changes.
 - All sizes are fractions of the canvas, so the saved picture has the same proportions as the screen.
-- **Start values:** space and edge 2 percent of the short side, corners square, white.
+- **Start values:** space and edge 2 percent of the short side, corners square, white, no pattern.
+
+**Pattern (phase 11):** None, Dots, Stripes, Checks, Squared paper, Scales, Confetti, Hearts, Stars, then a tile for an own photo. Tiles are 56 x 56 px with radius 12 px.
+
+- The pattern lies behind everything: lines, edge, empty places and behind Polaroids.
+- Patterns always use the chosen colour, also in their tiles. Changing the colour keeps the pattern.
+- The second colour is automatic: white -> `#c7c4bc`, cream -> `#a9bda0`, kite red -> `#f2cfd0`, night blue -> `#f6efe2`, all others -> white. For a very light own colour: `#c7c4bc`.
+- **Own photo:** fills the background, centred and cropped, never stretched. No moving or zooming. Stored like the other photos, but it does not count as one of the 9. Tapping the tile again chooses another photo. "None" removes it. Tapping a colour replaces the photo with that colour.
+- Patterns are drawn in code, from one shared definition for screen and saved picture. No picture files.
+- **Sizes:** the short side of the canvas is 732 units. In the tiles of the menu, one unit is 1 px.
+
+| Pattern | Size in units |
+|---|---|
+| Dots | Tile 18, circle radius 3.5 in the middle |
+| Stripes | 45 degrees, each stripe 8 wide |
+| Checks | Tile 20, a vertical and a horizontal band of 10, each with 50 percent opacity |
+| Squared paper | Tile 14, lines 1.2 wide |
+| Scales | Tile 22, half circles with radius 11, every second row shifted by half a tile, lines 2 wide |
+| Confetti | Tile 32, two small circles and two small tilted bars |
+| Hearts and Stars | Tile 24, one shape about 10 wide in the middle |
 
 ### 3.9 Undo
 
 - Undo and redo for every change to the collage. One drag is one step. Up to 50 steps.
 - The history lasts until the collage is closed.
 
-### 3.10 Saving and sharing
+### 3.10 Sharing
 
-- **Save** opens a screen with the finished picture. **Share** opens the phone's share menu. A short text says that pressing and holding the picture also saves it.
-- If slots are empty, **Save** asks first and says how many, with **Save anyway** and **Go back**. Empty slots stay blank in the saved picture.
+- Tapping the **share icon** opens the phone's share menu directly, with the finished picture.
+- iOS only allows this directly after a tap. So the picture is prepared in the background about one second after the last change, never during a gesture. Outdated pictures are thrown away. Gestures must not stutter.
+- **Backup:** a screen with the finished picture, a **Share** button and a short text that says that pressing and holding the picture also saves it. It only appears if the picture is not ready yet, sharing is not available, or the share menu does not open. Closing the share menu is not an error.
+- If sharing is not available, the backup screen only shows the press and hold text.
+- If places are empty, the share icon asks first and says how many, with **Save anyway** and **Go back**. "Save anyway" then opens the share menu directly. Empty places stay blank in the saved picture.
 - JPEG, 3000 px on the long side, quality 0.92, no watermark.
-- If sharing is not available, only the press and hold text is shown.
-- Create the picture before the user taps Share. iOS only opens the share menu directly after a tap.
 
 ### 3.11 My collages
 
@@ -162,7 +220,21 @@ Behind the **Style** button, for the whole collage:
 
 ### 3.12 Updates
 
-A new version loads in the background and is used the next time the app starts.
+A new version loads in the background and is used the next time the app starts. Collages from every older version open unchanged.
+
+### 3.13 Text mode (phase 12)
+
+- Nothing selected: one dark button **Add text** in the middle of the panel.
+- **Add text** puts a text in the middle of the collage and opens the keyboard. The user types in a field directly above the keyboard, and the collage shows the text live. Tapping Done or outside closes the field. An empty text is removed.
+- Tapping a text selects it, tapping it again edits it, tapping beside it deselects it.
+- Same gestures, corner handle and delete button as stickers. Text and stickers share one order and always lie above the photos. The touched one comes to the front.
+- Line breaks only where the user makes them. A new text starts small enough to fit on the canvas.
+- Groups **Font, Colour, Style**:
+  - **Font:** tiles with "Aa", 72 x 60 px: Hanken Grotesk, Caveat 700, DM Serif Display, Lobster, Rubik Mono One, Special Elite.
+  - **Colour:** the same nine circles as for the background.
+  - **Style:** left, centre, right, and **Label**, which puts a rounded area behind the text. The label is white behind dark text and black (`#1f1d19`) behind light text.
+- **Start values:** Hanken Grotesk, black, centred, label on.
+- Letters that a font does not have, such as Urdu, use the phone's own font. The writing direction is found automatically.
 
 ## 4. Publishing
 
@@ -174,6 +246,8 @@ A new version loads in the background and is used the next time the app starts.
 - The preview is called "Chepi preview" on the home screen.
 
 ## 5. Phases
+
+Phases 1 to 8 are version 1 and finished. Their texts describe what was built then. Where section 3 says something else, section 3 counts.
 
 ### Phase 1: foundation
 
@@ -218,6 +292,32 @@ A new version loads in the background and is used the next time the app starts.
 - **Build:** fixes, missing messages, readable contrast, button names for screen readers, final README.
 - **Done when:** the whole spec is tested on the target device, including 9 photos with 24 megapixels.
 
-## 6. Not in version 1
+### Phase 9: new menu, share icon, several photos
 
-Text, photo editing, AI, pattern or photo backgrounds, more sticker packs, "show whole photo" button, second language.
+- **Problem:** buttons that look the same do different things, the panel wastes space, saving needs two screens, and every photo needs its own trip to the library.
+- **Build:** 3.3 without Text, 3.5 without Pattern, the Borders and Colour of 3.8, 3.10, and several photos at once from 3.4.
+- **Done when:** the screens match `docs/design-v2.png` at 390 x 844, undo and redo are exactly centred, nothing needs a Done button, and four photos chosen at once fill four places.
+
+### Phase 10: recent stickers, dragging test
+
+- **Problem:** often used stickers must be searched again, and cut-outs take many steps.
+- **Build:** Recent and Dragging from 3.7. Keep dragging small. The owner tests it. If it fails, remove it in the same pull request.
+- **Done when:** recent stickers are still there after closing the app, and no stored picture gets lost or stays behind without use.
+
+### Phase 11: patterns and photo as background
+
+- **Problem:** plain colours look boring for occasions.
+- **Build:** Pattern from 3.8.
+- **Done when:** pattern and photo look the same on screen and in the saved picture (automatic comparison), without visible seams, in every shape.
+
+### Phase 12: text
+
+- **Problem:** nobody can write "Happy Birthday" on a collage.
+- **Build:** 3.13.
+- **Done when:** every font, colour and style looks the same on screen and in the saved picture, also with umlauts, several lines and Urdu, and texts are still there after closing the app.
+
+In every phase, old saved collages must open unchanged. This is tested.
+
+## 6. Not in version 2
+
+Special text styles, moving the background photo, more sticker packs, "show whole photo" button, photo editing, AI, second language.

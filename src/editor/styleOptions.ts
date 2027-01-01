@@ -13,3 +13,8 @@ export const COLORS = [
   { name: 'colors.sage', value: '#a9bda0' },
   { name: 'colors.nightBlue', value: '#2f4358' },
 ] as const
+
+/** What a slider or the colour picker is set to. */
+export function valueOf(event: Event): string {
+  return event.target instanceof HTMLInputElement ? event.target.value : ''
+}

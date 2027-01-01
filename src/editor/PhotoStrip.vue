@@ -1,7 +1,7 @@
 <template>
-  <div class="tray">
-    <p>{{ editor.selectedWaiting === null ? t('editor.waiting', photos.length) : t('editor.hintWaiting') }}</p>
-    <div class="swipe-row">
+  <div class="strip" :class="{ alone: photos.length === 0 }">
+    <p role="status">{{ text }}</p>
+    <div v-if="photos.length > 0" class="swipe-row">
       <button
         v-for="(photo, index) in photos"
         :key="photo.id"
@@ -16,31 +16,53 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PlacedPhoto } from '../model/placement'
 import { useEditorStore } from './editor'
 
-/** Photos without a place in the layout. A tap selects one, the next tap in the collage puts it there. */
-defineProps<{ photos: PlacedPhoto[] }>()
+/**
+ * Shows which photo is being opened, and the photos without a place in the layout. A tap selects one
+ * of them, the next tap in the collage puts it there.
+ */
+const { photos } = defineProps<{ photos: PlacedPhoto[] }>()
 const { t } = useI18n()
 const editor = useEditorStore()
+
+const text = computed(() => {
+  if (editor.selectedWaiting !== null) return t('editor.hintWaiting')
+  return editor.progress ? t('editor.opening', editor.progress) : t('editor.waiting', photos.length)
+})
 </script>
 
 <style scoped>
-.tray {
-  min-width: 0;
+.strip {
+  flex: none;
+  height: 56px;
+  padding-left: 16px;
   display: flex;
   align-items: center;
   gap: 10px;
+  background: var(--grey-2);
+}
+
+.alone {
+  padding-right: 16px;
+  justify-content: center;
 }
 
 p {
   flex: none;
-  /* Both texts need the same space, so the photos do not move when one is tapped. */
+}
+
+/* All texts need the same space, so the photos do not move when one is tapped. */
+.strip:not(.alone) p {
   min-width: 124px;
 }
 
 .swipe-row {
+  min-width: 0;
+  padding-right: 16px;
   gap: 6px;
 }
 

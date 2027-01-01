@@ -1,7 +1,6 @@
 {
   "common": {
     "back": "Back",
-    "done": "Done",
     "ok": "OK",
     "photos": "No photos | {n} photo | {n} photos"
   },
@@ -23,7 +22,8 @@
   "layouts": {
     "title": "Pick a layout",
     "count": "Number of photos",
-    "option": "Layout {number}"
+    "option": "Layout {number}",
+    "optionOf": "{photos}, layout {number}"
   },
   "editor": {
     "back": "Back to my collages",
@@ -41,9 +41,8 @@
     "swap": "Swap",
     "remove": "Remove",
     "hintSelect": "Tap a photo to change it.",
-    "hintMove": "Drag the photo to move it. Pinch to zoom.",
+    "hintMove": "Drag to move, pinch to zoom.",
     "hintSwap": "Tap the photo to swap with.",
-    "save": "Save",
     "leaveQuestion": "This collage is not saved. Leave anyway?",
     "stay": "Stay",
     "leave": "Leave without saving",
@@ -52,21 +51,25 @@
     "emptyQuestion": "{n} place is still empty. | {n} places are still empty.",
     "saveAnyway": "Save anyway",
     "goBack": "Go back",
-    "style": "Style",
-    "hintLines": "Drag a line to change the sizes.",
-    "hintPolaroids": "Drag to move. Two fingers resize and turn.",
     "stickers": "Stickers",
-    "pasteCutOut": "Paste cut-out",
-    "fromPhotos": "From my photos",
     "deleteSticker": "Delete sticker",
     "ownSticker": "Your cut-out",
-    "modes": "What to change"
+    "importedSticker": "Your cut-out {number}",
+    "noImported": "Your own stickers appear here.",
+    "custom": "Custom",
+    "modes": "What to change",
+    "share": "Share",
+    "frameGroups": "Frame settings",
+    "stickerGroups": "Sticker groups",
+    "borders": "Borders",
+    "colour": "Colour",
+    "paste": "Paste",
+    "fromPhotos": "Photos"
   },
   "style": {
-    "space": "Space",
-    "edge": "Edge",
+    "between": "Between",
+    "outside": "Outside",
     "corners": "Corners",
-    "color": "Colour",
     "percent": "{value} percent"
   },
   "colors": {
@@ -91,7 +94,7 @@
     "share": "Share"
   },
   "messages": {
-    "tooMany": "A collage has up to {max} photos. The first {max} are used.",
+    "tooMany": "A collage has up to {max} photos. None were added. | A collage has up to {max} photos. The first one is used. | A collage has up to {max} photos. The first {n} are used.",
     "notOpened": "{n} photo could not be opened. Please try another one. | {n} photos could not be opened. Please try others.",
     "stillOpening": "One moment, your photos are still being opened.",
     "noSpace": "Your phone has no space left, so this collage is not saved. Keep it open and free some space.",
@@ -104,6 +107,7 @@
     "noCutOut": "There is no cut-out to paste. In Photos, hold your finger on a person or an animal and choose Copy.",
     "notPasted": "Nothing was pasted. Please try again, or choose From my photos.",
     "noTransparency": "This picture has no transparent background. Please choose a cut-out.",
+    "stickersNotLoaded": "Your own stickers could not be loaded. Please close the app and open it again.",
     "pictureMissing": "A picture of this collage is missing on your phone. Please replace or remove it."
   },
   "stickerGroups": {

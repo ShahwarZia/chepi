@@ -6,6 +6,16 @@ export type StickerPicture =
   | { kind: 'library'; name: string }
   | { kind: 'own'; id: string; width: number; height: number }
 
+/** A cut-out that the user has imported. It can be used again in every collage. */
+export type ImportedSticker = { id: string; width: number; height: number; importedAt: number }
+
+export const MAX_IMPORTED = 20
+
+/** The ones that are kept, the newest first. */
+export function latestImported(stickers: ImportedSticker[]): ImportedSticker[] {
+  return [...stickers].sort((a, b) => b.importedAt - a.importedAt).slice(0, MAX_IMPORTED)
+}
+
 /** `size` is the long side of the picture, as a fraction of the short side of the canvas. */
 export type Sticker = Frame & { id: string; picture: StickerPicture }
 

@@ -14,56 +14,50 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useEditorStore } from './editor/editor'
-import { renderCollage } from './render/renderCollage'
+import { canShare as canShareFile, isClosedMenu, usePictureStore } from './editor/picture'
 import { useAppStore } from './ui/app'
 import ScreenHeader from './ui/ScreenHeader.vue'
 
+/** The backup for when the share icon could not open the share menu directly. */
 const { t } = useI18n()
 const app = useAppStore()
-const editor = useEditorStore()
+const picture = usePictureStore()
 
-const file = shallowRef<File | null>(null)
 const url = ref<string>()
 const failed = ref(false)
-const canShare = computed(() => {
-  const data = file.value && { files: [file.value] }
-  return data !== null && 'share' in navigator && navigator.canShare?.(data) === true
-})
+const canShare = computed(() => canShareFile(picture.file))
 
 const text = computed(() => {
   if (failed.value) return t('save.failed')
-  if (!file.value) return t('save.preparing')
+  if (!picture.file) return t('save.preparing')
   return t(canShare.value ? 'save.shareOrHold' : 'save.hold')
 })
 
-let left = false
-onMounted(async () => {
-  if (!editor.collage) return
-  try {
-    // Ready before the user taps Share: iOS opens the share menu only directly after a tap.
-    const picture = await renderCollage(editor.collage, editor.loadFullPhoto)
-    if (left) return
-    file.value = new File([picture], 'chepi.jpg', { type: picture.type })
-    url.value = URL.createObjectURL(file.value)
-  } catch {
-    failed.value = true
-  }
-})
-onUnmounted(() => {
-  left = true
+function freeUrl() {
   if (url.value) URL.revokeObjectURL(url.value)
+}
+
+watch(
+  () => picture.file,
+  (file) => {
+    freeUrl()
+    url.value = file ? URL.createObjectURL(file) : undefined
+  },
+  { immediate: true },
+)
+onMounted(async () => {
+  failed.value = !(await picture.makeNow())
 })
+onUnmounted(freeUrl)
 
 async function share() {
-  if (!file.value) return
+  if (!picture.file) return
   try {
-    await navigator.share({ files: [file.value] })
+    await navigator.share({ files: [picture.file] })
   } catch (error) {
-    // Closing the share menu is not a problem.
-    if (!(error instanceof DOMException && error.name === 'AbortError')) app.tell(t('messages.notShared'))
+    if (!isClosedMenu(error)) app.tell(t('messages.notShared'))
   }
 }
 </script>

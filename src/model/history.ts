@@ -30,6 +30,19 @@ export function redo<T>(history: History<T>): History<T> {
 }
 
 /**
+ * Changes `first` and every state after it, also if it was undone. Nothing happens if this step is gone.
+ * For photos that belong to one step, but are ready one after another.
+ */
+export function changeStepsFrom<T>(history: History<T>, first: T, change: (state: T) => T): History<T> {
+  const states = [...history.past, history.present, ...history.future]
+  const start = states.indexOf(first)
+  if (start === -1) return history
+  const changed = states.map((state, index) => (index < start ? state : change(state)))
+  const now = history.past.length
+  return { past: changed.slice(0, now), present: changed[now]!, future: changed.slice(now + 1) }
+}
+
+/**
  * Changes every state. For photos that were chosen before the first step but are ready only
  * later: undoing another step must not take them away.
  */

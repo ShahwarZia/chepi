@@ -22,7 +22,8 @@ header {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: calc(var(--safe-top) + 3px) 16px 10px 8px;
+  /* The same on both sides, so that the middle of the header is the middle of the screen. */
+  padding: calc(var(--safe-top) + 3px) 8px 10px;
   background: var(--grey-1);
 }
 </style>

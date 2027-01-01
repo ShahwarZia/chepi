@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { difference, named, onScreen, openCollage as openTestCollage, openPhotos, savedPicture } from './collage.js'
 import { middleOf, touch } from './gestures.js'
-import { launch, newPage, newPhone, newPhoneWithProfile, ORIGIN, PREVIEW, REAL } from './phone.js'
+import { launch, newPage, newPhoneWithProfile, ORIGIN, PREVIEW, REAL } from './phone.js'
 import { pick, samplePhotos } from './samples.js'
 
 let browser
@@ -11,71 +12,7 @@ beforeAll(async () => {
 })
 afterAll(() => browser.close())
 
-const named = (page) => (name) => page.getByRole('button', { name, exact: true })
-const openPhotos = (page) => page.locator('.stage image')
-
-async function openCollage(count, { scale = 1, layout = 'Layout 1', url = REAL } = {}) {
-  const phone = await newPhone(browser, { scale })
-  const button = named(phone.page)
-  await phone.page.goto(url)
-  await pick(phone.page, button('Pick photos'), photos.slice(0, count))
-  await button(layout).tap()
-  await expect.poll(() => openPhotos(phone.page).count()).toBe(count)
-  await button('Save').waitFor()
-  return { ...phone, button }
-}
-
-/** The collage as it is on the screen, with the place of its edges in the screenshot. */
-async function onScreen(page) {
-  const { x, y, width, height } = await page.locator('.stage svg').first().boundingBox()
-  const scale = await page.evaluate(() => devicePixelRatio)
-  const box = [x, y, width, height].map((side) => side * scale)
-  return { base64: (await page.screenshot()).toString('base64'), box }
-}
-
-/**
- * How different a picture is from the screen: the average over all pixels, from 0 (same) to 255.
- * Edges of the collage can lie between two pixels, and Chrome then moves it by up to one pixel.
- * That says nothing about the collage, so the best of a few tiny shifts counts.
- */
-function difference(page, screen, other) {
-  return page.evaluate(
-    async ([screen, other]) => {
-      const width = 300
-      const height = Math.round((screen.box[3] / screen.box[2]) * width)
-      const open = ({ base64 }) => createImageBitmap(new Blob([Uint8Array.fromBase64(base64)]))
-      const pixels = (bitmap, [x, y, w, h], shiftX = 0, shiftY = 0) => {
-        const context = new OffscreenCanvas(width, height).getContext('2d')
-        context.imageSmoothingQuality = 'high'
-        context.drawImage(bitmap, x + shiftX, y + shiftY, w, h, 0, 0, width, height)
-        return context.getImageData(0, 0, width, height).data
-      }
-      const [a, b] = await Promise.all([open(screen), open(other)])
-      const wanted = pixels(b, other.box ?? [0, 0, b.width, b.height])
-      const shifts = [-0.5, 0, 0.5]
-      const results = shifts.flatMap((x) =>
-        shifts.map((y) => pixels(a, screen.box, x, y).reduce((sum, value, i) => sum + Math.abs(value - wanted[i]), 0)),
-      )
-      return Math.min(...results) / (width * height * 3)
-    },
-    [screen, other],
-  )
-}
-
-async function savedPicture(page) {
-  const picture = page.getByAltText('The finished collage')
-  await picture.waitFor()
-  return picture.evaluate(async (image) => {
-    await image.decode()
-    const blob = await (await fetch(image.src)).blob()
-    return {
-      type: blob.type,
-      width: image.naturalWidth,
-      height: image.naturalHeight,
-      base64: new Uint8Array(await blob.arrayBuffer()).toBase64(),
-    }
-  })
-}
+const openCollage = (count, options) => openTestCollage(browser, photos.slice(0, count), options)
 
 test.each([
   [1, 'Layout 1', '1:1', [3000, 3000]],
@@ -97,7 +34,7 @@ test.each([
   await page.mouse.click(195, 108)
   const screen = await onScreen(page)
 
-  await button('Save').tap()
+  await button('Share').tap()
   const saved = await savedPicture(page)
   expect(saved.type).toBe('image/jpeg')
   expect([saved.width, saved.height]).toEqual(size)
@@ -112,20 +49,21 @@ test.each([
 })
 
 test.each([
-  ['wide lines, round corners', { Space: 60, Edge: 40, Corners: 100 }],
-  ['no lines at all', { Space: 0, Edge: 0, Corners: 0 }],
+  ['wide lines, round corners', { Between: 60, Outside: 40, Corners: 100 }],
+  ['no lines at all', { Between: 0, Outside: 0, Corners: 0 }],
 ])('borders have the same proportions in the saved picture: %s', async (name, values) => {
   const { context, page, button } = await openCollage(5, { scale: 2 })
   await button('Frames').tap()
-  await button('Style').tap()
   await button('Colour').tap()
   await button('Kite red').tap()
+  await button('Borders').tap()
   for (const [part, value] of Object.entries(values)) {
-    await button(part).tap()
     await page.getByRole('slider', { name: part }).fill(String(value))
   }
+  // Without the handles on the lines
+  await button('Pictures').tap()
   const screen = await onScreen(page)
-  await button('Save').tap()
+  await button('Share').tap()
   const same = await difference(page, screen, await savedPicture(page))
   console.log(`${name}: ${same.toFixed(2)}`)
   expect(same).toBeLessThan(2)
@@ -142,18 +80,16 @@ test.each([
   if (shape !== '4:5') {
     await button('Shape').tap()
     await button(shape).tap()
-    await button('Done').tap()
   }
-  await button('Style').tap()
+  await button('Colour').tap()
   await button('Sage').tap()
-  await button('Done').tap()
   const untouched = await onScreen(page)
   // Over the edge, larger and turned
   const [x, y] = await middleOf(button('Photo 1'))
   await touch(page, cdp, [[[x - 15, y], [x - 50, y - 50]], [[x + 15, y], [x - 10, y - 10]]])
   await button('Pictures').tap()
   const screen = await onScreen(page)
-  await button('Save').tap()
+  await button('Share').tap()
   const saved = await savedPicture(page)
   const same = await difference(page, screen, saved)
   const other = await difference(page, untouched, saved)
@@ -184,7 +120,7 @@ test('the saved picture matches the screen: stickers of every group', async () =
   await touch(page, cdp, [[[cx - 20, cy], [cx - 50, cy - 30]], [[cx + 20, cy], [cx + 50, cy + 30]]], { hold: 200 })
   await button('Pictures').tap()
   const screen = await onScreen(page)
-  await button('Save').tap()
+  await button('Share').tap()
   const saved = await savedPicture(page)
   const same = await difference(page, screen, saved)
   const without = await difference(page, empty, saved)
@@ -198,9 +134,7 @@ test('the saved picture matches the screen: stickers of every group', async () =
 test('a collage is complete after closing and opening the app', async () => {
   const { context, page, cdp, button } = await openCollage(5)
   await button('Frames').tap()
-  await button('Layout').tap()
-  await button('4 photos').tap()
-  await button('Layout 2').tap()
+  await button('4 photos, layout 2').tap()
   await button('Pictures').tap()
   const [x, y] = await middleOf(button('Photo 1'))
   await touch(page, cdp, [[[x - 20, y], [x - 60, y + 20]], [[x + 20, y], [x + 60, y + 20]]])
@@ -216,9 +150,8 @@ test('a collage is complete after closing and opening the app', async () => {
   await again.waitForTimeout(300)
   const after = await onScreen(again)
   expect(await difference(again, before, after)).toBeLessThan(0.5)
-  await named(again)('Frames').tap()
   await again.getByText('1 photo waiting').waitFor()
-  await named(again)('Save').tap()
+  await named(again)('Share').tap()
   expect((await savedPicture(again)).width).toBe(2400)
   await context.close()
 })
@@ -266,60 +199,11 @@ test('a picture that is missing on the phone gives a message and can be replaced
     await button(name).tap()
     await pick(page, button('Replace'), [photos[2]])
     await button('Undo').waitFor()
-    await expect.poll(() => button('Save').isVisible()).toBe(true)
+    await expect.poll(() => button('Share').isVisible()).toBe(true)
   }
   await expect.poll(() => openPhotos(page).count()).toBe(2)
-  await button('Save').tap()
-  expect((await savedPicture(page)).width).toBe(2400)
-  await context.close()
-})
-
-test('share gets the finished picture directly after the tap', async () => {
-  const { context, page, button } = await openCollage(2)
-  await page.evaluate(() => {
-    navigator.canShare = ({ files }) => files?.length === 1
-    navigator.share = async ({ files }) => {
-      window.shared = { type: files[0].type, size: files[0].size, active: navigator.userActivation.isActive }
-    }
-  })
-  await button('Save').tap()
   await button('Share').tap()
-  expect(await page.evaluate(() => window.shared)).toMatchObject({ type: 'image/jpeg', active: true })
-  await button('Back to editing').tap()
-  expect(await openPhotos(page).count()).toBe(2)
-  await context.close()
-})
-
-test('saving with empty slots asks first and says how many', async () => {
-  const { context, page, button } = await openCollage(3)
-  const remove = async (photo) => {
-    await button(photo).tap()
-    await button('Remove').tap()
-  }
-  await remove('Photo 1')
-  await button('Save').tap()
-  await page.getByText('1 place is still empty.').waitFor()
-  await button('Go back').tap()
-  expect(await page.getByRole('dialog').count()).toBe(0)
-  expect(await openPhotos(page).count()).toBe(2)
-
-  await remove('Photo 2')
-  await button('Save').tap()
-  await page.getByText('2 places are still empty.').waitFor()
-  await button('Save anyway').tap()
   expect((await savedPicture(page)).width).toBe(2400)
-  expect(page.problems).toEqual([])
-  await context.close()
-})
-
-test('without a share menu only the press and hold text is shown', async () => {
-  const { context, page, button } = await openCollage(2)
-  await page.evaluate(() => {
-    navigator.canShare = () => false
-  })
-  await button('Save').tap()
-  await page.getByText('Press and hold the picture to save it.', { exact: true }).waitFor()
-  expect(await button('Share').count()).toBe(0)
   await context.close()
 })
 
@@ -344,7 +228,7 @@ test('a full storage gives a message and the collage stays open', async () => {
   await button('Back to my collages').tap()
   await page.getByText('This collage is not saved. Leave anyway?').waitFor()
   await button('Stay').tap()
-  await button('Save').tap()
+  await button('Share').tap()
   expect((await savedPicture(page)).width).toBe(2400)
   await button('Back to editing').tap()
 

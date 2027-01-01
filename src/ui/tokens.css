@@ -1,4 +1,4 @@
-/* The only place for colours, radii and font sizes. Values come from docs/design.html. */
+/* The only place for colours, radii and font sizes. Values come from docs/design.html and docs/spec.md. */
 :root {
   /* One warm grey in five shades, from light to dark */
   --grey-1: #f1f0ee;
@@ -16,12 +16,17 @@
   /* Marks the free colour picker */
   --rainbow: #e2483d, #f8d34b, #4fae6a, #3f86d6, #a45bc4, #e2483d;
 
+  /* The ring around a chosen tile */
+  --chosen: 0 0 0 3px var(--ink);
+
   --radius-tiny: 4px;
   --radius-handle: 6px;
+  --radius-tile: 8px;
   --radius-small: 12px;
-  --radius-medium: 14px;
   --radius-button: 16px;
 
+  --text-label: 14px;
+  --text-group: 15px;
   --text: 16px;
   --text-large: 18px;
   --text-title: 30px;

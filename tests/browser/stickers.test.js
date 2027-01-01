@@ -18,7 +18,7 @@ async function openStickers() {
   await page.goto(REAL)
   await pick(page, button('Pick photos'), photos)
   await button('Layout 1').tap()
-  await button('Save').waitFor()
+  await button('Share').waitFor()
   await button('Stickers').tap()
   const canvas = await page.locator('.stage svg').first().boundingBox()
   return { ...phone, button, canvas, stickers: () => stickersOf(page) }
@@ -123,9 +123,10 @@ test('each mode only moves its own things, and a tap brings a sticker to the fro
 
 test('cut-outs: pasted or chosen, transparent, and still there later', async () => {
   const { context, page, button, stickers } = await openStickers()
+  await button('Custom').tap()
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN })
   await page.evaluate(() => navigator.clipboard.writeText('only text'))
-  await button('Paste cut-out').tap()
+  await button('Paste').tap()
   await page.getByText('There is no cut-out to paste.').waitFor()
   await button('OK').tap()
 
@@ -134,14 +135,14 @@ test('cut-outs: pasted or chosen, transparent, and still there later', async () 
     const blob = new Blob([Uint8Array.fromBase64(base64)], { type: 'image/png' })
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
   }, png.buffer.toString('base64'))
-  await button('Paste cut-out').tap()
+  await button('Paste').tap()
   await expect.poll(async () => (await stickers()).length).toBe(1)
-  await pick(page, button('From my photos'), [png])
+  await pick(page, button('Photos'), [png])
   await expect.poll(async () => (await stickers()).length).toBe(2)
   const [pasted] = await stickers()
   expect(pasted.width / pasted.height).toBeCloseTo(2, 1)
 
-  await pick(page, button('From my photos'), [await picture(page, 'image/jpeg')])
+  await pick(page, button('Photos'), [await picture(page, 'image/jpeg')])
   await page.getByText('This picture has no transparent background.').waitFor()
   await button('OK').tap()
   expect((await stickers()).length).toBe(2)
@@ -160,7 +161,7 @@ test('cut-outs: pasted or chosen, transparent, and still there later', async () 
   // The corner of the cut-out is transparent, its middle is red. Both are true in the saved picture.
   const [, top] = await stickersOf(again)
   const width = await again.locator('.stage svg').first().evaluate((svg) => svg.getBoundingClientRect().width)
-  await named('Save').tap()
+  await named('Share').tap()
   const saved = again.getByAltText('The finished collage')
   await saved.waitFor()
   // Checked here, because Chrome warns about the way this test reads the pixels below.
@@ -191,8 +192,106 @@ test('stickers work without internet', async () => {
   await button('Food').tap()
   await button('Cupcake').tap()
   expect((await stickers())[0].href).toContain('cupcake')
-  await button('Save').tap()
+  await button('Share').tap()
   await page.getByAltText('The finished collage').waitFor()
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
+/** The number of stored pictures (three sizes each) and of imported stickers */
+const stored = (page) =>
+  page.evaluate(async () => {
+    const done = (request) => new Promise((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const database = await done(indexedDB.open('chepi:/chepi/'))
+    const store = (name) => database.transaction(name).objectStore(name)
+    const counts = [(await done(store('pictures').count())) / 3, await done(store('imported').count())]
+    database.close()
+    return counts
+  })
+
+async function deleteCollage(page, button) {
+  await button('Back to my collages').tap()
+  await button('Menu for Today').tap()
+  await button('Delete').tap()
+  await page.getByText('Delete this collage?').waitFor()
+  await button('Delete').tap()
+  await page.getByText('No collages yet').waitFor()
+}
+
+test('imported stickers can be used in other collages, also after their collage was deleted', async () => {
+  const { context, page, button, stickers } = await openStickers()
+  await button('Custom').tap()
+  await pick(page, button('Photos'), [await picture(page, 'image/png')])
+  await button('Your cut-out 1').waitFor()
+  await deleteCollage(page, button)
+  await expect.poll(() => stored(page)).toEqual([1, 1])
+
+  await page.reload()
+  await pick(page, button('Pick photos'), photos)
+  await button('Layout 1').tap()
+  await button('Share').waitFor()
+  await button('Stickers').tap()
+  await button('Custom').tap()
+  await button('Your cut-out 1').tap()
+  await expect.poll(async () => (await stickers())[0]?.href).toContain('blob:')
+  await button('Share').tap()
+  await page.getByAltText('The finished collage').waitFor()
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
+test('the last 20 imported stickers are kept, older ones leave no pictures behind', async () => {
+  const { context, page, button } = await openStickers()
+  await button('Custom').tap()
+  const png = await picture(page, 'image/png')
+  for (let count = 1; count <= 21; count++) {
+    await pick(page, button('Photos'), [png])
+    await expect.poll(async () => (await stored(page))[1]).toBe(count)
+  }
+  await button('Your cut-out 20').waitFor()
+  expect(await button('Your cut-out 21').count()).toBe(0)
+  // While a collage uses the oldest one, its picture stays.
+  await button('Back to my collages').tap()
+  await expect.poll(() => stored(page)).toEqual([23, 20])
+  await button('Today, 2 photos').tap()
+  await deleteCollage(page, button)
+  await expect.poll(() => stored(page)).toEqual([20, 20])
+  await context.close()
+})
+
+test('cut-outs in collages from before the list existed are in it', async () => {
+  const { context, page, button } = await openStickers()
+  await button('Custom').tap()
+  await pick(page, button('Photos'), [await picture(page, 'image/png')])
+  await button('Your cut-out 1').waitFor()
+  // Another page of the same address, so that the app does not hold the storage open
+  await page.goto(`${REAL}icon.svg`)
+  await page.evaluate(async () => {
+    const done = (request) => new Promise((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const name = 'chepi:/chepi/'
+    const now = await done(indexedDB.open(name))
+    const read = (store, what) => done(now.transaction(store).objectStore(store)[what]())
+    const collages = await read('collages', 'getAll')
+    const [keys, pictures] = [await read('pictures', 'getAllKeys'), await read('pictures', 'getAll')]
+    now.close()
+    await done(indexedDB.deleteDatabase(name))
+    const request = indexedDB.open(name, 1)
+    request.onupgradeneeded = () => {
+      const collageStore = request.result.createObjectStore('collages', { keyPath: 'id' })
+      const pictureStore = request.result.createObjectStore('pictures')
+      for (const collage of collages) collageStore.put(collage)
+      keys.forEach((key, index) => pictureStore.put(pictures[index], key))
+    }
+    ;(await done(request)).close()
+  })
+  // Chrome looks for a page icon on the picture page. That is no problem of the app.
+  page.problems.length = 0
+  await page.goto(REAL)
+  await button('Today, 2 photos').tap()
+  await button('Stickers').tap()
+  await button('Custom').tap()
+  await button('Your cut-out 1').waitFor()
+  expect(await stored(page)).toEqual([3, 1])
   expect(page.problems).toEqual([])
   await context.close()
 })
