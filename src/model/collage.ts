@@ -1,10 +1,12 @@
 import { DEFAULT_SHAPE, type Shape, type Size, canvasSize, type Rect } from './canvas'
 import { type Grid, type GridSpacing, slotCount, slotRects } from './grid'
+import { type Line, moveLine, type Segment } from './lines'
 import { type Gesture, type Photo, type PlacedPhoto, movePhoto, placeInMiddle } from './placement'
 
 export const MAX_PHOTOS = 9
 
-export type CollageStyle = GridSpacing & { color: string }
+/** `corners` is the radius of the photos, like the spacing a fraction of the short side. */
+export type CollageStyle = GridSpacing & { corners: number; color: string }
 
 /** Everything that makes up a collage. It is never changed, every change makes a new one. */
 export type Collage = {
@@ -18,7 +20,7 @@ export type Collage = {
   tray: PlacedPhoto[]
 }
 
-const START_STYLE: CollageStyle = { gap: 0.02, edge: 0.02, color: '#ffffff' }
+const START_STYLE: CollageStyle = { gap: 0.02, edge: 0.02, corners: 0, color: '#ffffff' }
 
 export function createCollage(layoutId: string, grid: Grid, shape: Shape = DEFAULT_SHAPE): Collage {
   return {
@@ -31,12 +33,41 @@ export function createCollage(layoutId: string, grid: Grid, shape: Shape = DEFAU
   }
 }
 
+/** Collages that were saved by an older version do not have every part of the style yet. */
+export function completeCollage(collage: Collage): Collage {
+  return { ...collage, style: { ...START_STYLE, ...collage.style } }
+}
+
 export function photosOf(collage: Collage): PlacedPhoto[] {
   return collage.slots.filter((slot) => slot !== null)
 }
 
 export function collageRects(collage: Collage, size: Size = canvasSize(collage.shape)): Rect[] {
   return slotRects(collage.grid, collage.style, size)
+}
+
+/** The radius for a slot. A small slot can at most become fully round. */
+export function cornerRadius(collage: Collage, slot: Size, canvas: Size = canvasSize(collage.shape)): number {
+  const wanted = collage.style.corners * Math.min(canvas.width, canvas.height)
+  return Math.min(wanted, slot.width / 2, slot.height / 2)
+}
+
+export function setStyle(collage: Collage, change: Partial<CollageStyle>): Collage {
+  const style = { ...collage.style, ...change }
+  const same = (Object.keys(style) as (keyof CollageStyle)[]).every((key) => style[key] === collage.style[key])
+  return same ? collage : { ...collage, style }
+}
+
+/** `position` and `snapDistance` are in the units of `canvasSize`. */
+export function moveCollageLine(
+  collage: Collage,
+  line: Line,
+  position: number,
+  snapDistance: number,
+): { collage: Collage; guide: Segment | null } {
+  const canvas = canvasSize(collage.shape)
+  const { grid, guide } = moveLine(collage.grid, collage.style, canvas, line, position, snapDistance)
+  return { collage: grid === collage.grid ? collage : { ...collage, grid }, guide }
 }
 
 export function setShape(collage: Collage, shape: Shape): Collage {
