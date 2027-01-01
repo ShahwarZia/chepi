@@ -8,6 +8,7 @@ import AppIcon from '../ui/AppIcon.vue'
 import CanvasFrame from '../ui/CanvasFrame.vue'
 import CollageView from '../ui/CollageView.vue'
 import { useEditorStore } from './editor'
+import { usePhotoGestures } from './usePhotoGestures'
 
 const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()
@@ -26,10 +27,18 @@ const places = computed(() => {
   }))
 })
 
+const frame = useTemplateRef('frame')
+const { clickCapture: endDrag, ...gestures } = usePhotoGestures({
+  frame: () => frame.value?.getBoundingClientRect(),
+  collage: () => collage,
+  enabled: () => editor.mode === 'pictures',
+})
+
 const input = useTemplateRef('input')
 let slotToFill = 0
 
-function fill(slot: number) {
+function tap(slot: number) {
+  if (editor.tapSlot(slot)) return
   slotToFill = slot
   input.value?.open()
 }
@@ -40,17 +49,27 @@ function addPicked([file]: File[]) {
 </script>
 
 <template>
-  <div class="stage">
+  <div class="stage" v-on="gestures" @click="editor.select(null)" @click.capture="endDrag">
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
       <template v-for="({ photo, style }, slot) in places" :key="slot">
         <div v-if="!photo && editor.loadingSlots.has(slot)" class="slot loading" :style />
-        <button v-else-if="!photo" class="slot" :style :aria-label="t('editor.addPhoto')" @click="fill(slot)">
+        <button v-else-if="!photo" class="slot" :style :aria-label="t('editor.addPhoto')" @click.stop="tap(slot)">
           <AppIcon name="plus" :size="28" />
         </button>
+        <button
+          v-else-if="editor.mode === 'pictures'"
+          class="slot"
+          :class="{ selected: slot === editor.selectedSlot }"
+          :style
+          :aria-label="t('editor.photo', { number: slot + 1 })"
+          :aria-pressed="slot === editor.selectedSlot"
+          @click.stop="tap(slot)"
+        />
       </template>
+      <div ref="frame" class="measure" />
     </CanvasFrame>
-    <PhotoInput ref="input" @pick="addPicked" />
+    <PhotoInput ref="input" @click.stop @pick="addPicked" />
   </div>
 </template>
 
@@ -60,6 +79,18 @@ function addPicked([file]: File[]) {
   min-height: 0;
   padding: 16px;
   background: var(--grey-2);
+  /* Gestures move the photos, never the page. */
+  touch-action: none;
+}
+
+.measure {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.selected {
+  border: 4px solid var(--ink);
 }
 
 .space {

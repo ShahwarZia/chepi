@@ -23,7 +23,18 @@
     "layout": "Layout",
     "shape": "Shape",
     "opening": "Opening photo {current} of {total}",
-    "waiting": "{n} photo waiting | {n} photos waiting"
+    "waiting": "{n} photo waiting | {n} photos waiting",
+    "undo": "Undo",
+    "redo": "Redo",
+    "pictures": "Pictures",
+    "frames": "Frames",
+    "photo": "Photo {number}",
+    "replace": "Replace",
+    "swap": "Swap",
+    "remove": "Remove",
+    "hintSelect": "Tap a photo to change it.",
+    "hintMove": "Drag the photo to move it. Pinch to zoom.",
+    "hintSwap": "Tap the photo to swap with."
   },
   "messages": {
     "tooMany": "A collage has up to {max} photos. The first {max} are used.",

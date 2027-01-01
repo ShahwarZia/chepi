@@ -42,6 +42,7 @@ test('9 photos with 24 megapixels appear one after another and the app stays smo
   await layouts.first().tap()
 
   // The app can be used while photos are still being opened.
+  await page.getByRole('button', { name: 'Frames' }).tap()
   await page.getByRole('button', { name: 'Shape' }).tap()
   await page.getByRole('button', { name: '1:1' }).tap()
   expect(await photosOnStage(page).count()).toBeLessThan(9)
@@ -113,6 +114,7 @@ test('start with a layout, change layout and shape, extra photos wait in the tra
     await expect.poll(() => photosOnStage(page).count()).toBe(photos.indexOf(photo) + 1)
   }
 
+  await page.getByRole('button', { name: 'Frames' }).tap()
   await page.getByRole('button', { name: 'Layout', exact: true }).tap()
   await page.getByRole('button', { name: '1 photo', exact: true }).tap()
   await page.getByRole('button', { name: 'Layout 1' }).tap()
