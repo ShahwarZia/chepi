@@ -1,11 +1,8 @@
 import { onUnmounted } from 'vue'
-import { canvasSize } from '../model/canvas'
 import { type Collage, collageRects } from '../model/collage'
 import type { Point } from '../model/placement'
 import { useEditorStore } from './editor'
-
-/** A finger that moves less than this is a tap. */
-const TAP_DISTANCE = 6
+import { TAP_DISTANCE, toCanvas as toCanvasOf } from './screenPosition'
 
 type Options = {
   frame: () => DOMRect | undefined
@@ -22,12 +19,7 @@ export function usePhotoGestures({ frame, collage, enabled }: Options) {
   let suppressClick = false
   let start = { middle: { x: 0, y: 0 }, distance: 0 }
 
-  function toCanvas({ x, y }: Point): Point {
-    const box = frame()
-    if (!box) return { x: 0, y: 0 }
-    const scale = canvasSize(collage().shape).width / box.width
-    return { x: (x - box.x) * scale, y: (y - box.y) * scale }
-  }
+  const toCanvas = (position: Point) => toCanvasOf(frame(), collage().shape, position)
 
   function photoAt(position: Point): number | null {
     const { x, y } = toCanvas(position)

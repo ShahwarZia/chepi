@@ -109,6 +109,7 @@ A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves
 - Dragging a line changes only that row (or that column, in column layouts). The line between rows moves across the full width.
 - A line snaps to the matching line of a neighbouring row within 5 px on screen and shows a guide. Outside 5 px, any gap stays.
 - Snapped lines are not joined. They can be pulled apart again.
+- No slot gets smaller than 15 percent of the short side.
 
 ### 3.6 Frames mode, Polaroids
 
@@ -129,8 +130,8 @@ A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves
 
 Behind the **Style** button, for the whole collage:
 
-- **Grids:** sliders for space between photos, outer edge and round corners.
-- **Colour:** one colour for lines, edge and background. Eight ready-made colours plus a free picker.
+- **Grids:** sliders for space between photos and outer edge (0 to 6 percent of the short side) and round corners (0 to 10 percent).
+- **Colour:** one colour for lines, edge and background. Eight ready-made colours plus a free picker: white `#ffffff`, cream `#f6efe2`, warm grey `#c7c4bc`, black `#1f1d19`, blush `#f2cfd0`, kite red `#b93a58`, sage `#a9bda0`, night blue `#2f4358`.
 - **Polaroids:** only the background colour. Frames stay white, with a soft shadow.
 - All sizes are fractions of the canvas, so the saved picture has the same proportions as the screen.
 - **Start values:** space and edge 2 percent of the short side, corners square, white.

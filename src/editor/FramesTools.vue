@@ -1,21 +1,25 @@
 <template>
-  <template v-if="open === null">
+  <template v-if="editor.framesPanel === null">
     <div class="line">
       <p v-if="editor.progress" class="hint" role="status">{{ t('editor.opening', editor.progress) }}</p>
       <PhotoTray v-else-if="collage.tray.length > 0" :photos="collage.tray" />
+      <p v-else-if="collage.slots.length > 1" class="hint">{{ t('editor.hintLines') }}</p>
     </div>
     <div class="tools">
       <button class="tool" @click="openLayouts">
         <AppIcon name="layout" :size="28" :stroke="1.8" />{{ t('editor.layout') }}
       </button>
-      <button class="tool" @click="open = 'shape'">
+      <button class="tool" @click="editor.framesPanel = 'shape'">
         <AppIcon name="shape" :size="28" :stroke="1.8" />{{ t('editor.shape') }}
+      </button>
+      <button class="tool" @click="editor.framesPanel = 'style'">
+        <AppIcon name="style" :size="28" :stroke="1.8" />{{ t('editor.style') }}
       </button>
     </div>
   </template>
 
   <template v-else>
-    <div v-if="open === 'layout'" class="options swipe-row">
+    <div v-if="editor.framesPanel === 'layout'" class="options swipe-row">
       <button
         v-for="(layout, index) in layouts"
         :key="layout.id"
@@ -27,9 +31,9 @@
         <LayoutPreview class="preview" :grid="layout.grid" :shape="collage.shape" />
       </button>
     </div>
-    <PhotoCountRow v-if="open === 'layout'" v-model="count" />
+    <PhotoCountRow v-if="editor.framesPanel === 'layout'" v-model="count" />
 
-    <div v-if="open === 'shape'" class="shapes">
+    <div v-if="editor.framesPanel === 'shape'" class="shapes">
       <button
         v-for="shape in SHAPE_IDS"
         :key="shape"
@@ -42,9 +46,11 @@
       </button>
     </div>
 
-    <div class="line last">
+    <StyleOptions v-if="editor.framesPanel === 'style'" :collage />
+
+    <div class="line">
       <PhotoTray v-if="collage.tray.length > 0" :photos="collage.tray" />
-      <button class="main-button done" @click="open = null">{{ t('common.done') }}</button>
+      <button class="main-button done" @click="editor.framesPanel = null">{{ t('common.done') }}</button>
     </div>
   </template>
 </template>
@@ -60,18 +66,18 @@ import type { Collage } from '../model/collage'
 import AppIcon from '../ui/AppIcon.vue'
 import { useEditorStore } from './editor'
 import PhotoTray from './PhotoTray.vue'
+import StyleOptions from './StyleOptions.vue'
 
 const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()
 const editor = useEditorStore()
 
-const open = ref<'layout' | 'shape' | null>(null)
 const count = ref(1)
 const layouts = computed(() => layoutsFor(count.value))
 
 function openLayouts() {
   count.value = collage.slots.length
-  open.value = 'layout'
+  editor.framesPanel = 'layout'
 }
 </script>
 
@@ -85,6 +91,7 @@ function openLayouts() {
 
 .hint {
   flex: 1;
+  align-self: flex-start;
   text-align: center;
 }
 

@@ -24,7 +24,9 @@ async function openCollage() {
     page.evaluate(() => {
       const svg = document.querySelector('.stage svg')
       const places = [...svg.children].slice(1).map((place) => [
-        ['x', 'y', 'width', 'height', 'viewBox'].map((name) => place.getAttribute(name)).join(' '),
+        ['x', 'y', 'width', 'height', 'viewBox']
+          .map((name) => (place.querySelector('svg') ?? place).getAttribute(name))
+          .join(' '),
         place.querySelector('image')?.getAttribute('href') ?? null,
       ])
       return JSON.stringify([svg.getAttribute('viewBox'), places])

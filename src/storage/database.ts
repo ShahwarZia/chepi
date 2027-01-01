@@ -38,15 +38,18 @@ function database(): Promise<IDBPDatabase<ChepiDatabase>> {
 export async function saveCollage(stored: StoredCollage, newPhotos: OpenedPhoto[]): Promise<void> {
   const transaction = (await database()).transaction(['collages', 'pictures'], 'readwrite')
   const pictures = transaction.objectStore('pictures')
-  await Promise.all([
+  const requests = [
     ...newPhotos.flatMap(({ id, full, screen, small }) => [
       pictures.put(full, [id, 'full']),
       pictures.put(screen, [id, 'screen']),
       pictures.put(small, [id, 'small']),
     ]),
     transaction.objectStore('collages').put(stored),
-    transaction.done,
-  ])
+  ]
+  // Without this, the browser first reports every request back to the app. If the app is closed in
+  // that moment, the change would be lost.
+  transaction.commit()
+  await Promise.all([...requests, transaction.done])
 }
 
 /** All collages, the latest first. */

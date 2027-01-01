@@ -3,6 +3,8 @@ import { GRIDS } from '../layouts/grids'
 import {
   addPhoto,
   type Collage,
+  completeCollage,
+  cornerRadius,
   createCollage,
   movePhotoInSlot,
   photosOf,
@@ -11,6 +13,7 @@ import {
   replacePhoto,
   setLayout,
   setShape,
+  setStyle,
   swapPhotos,
 } from './collage'
 
@@ -75,6 +78,22 @@ test('a waiting photo swaps with a photo or fills an empty slot', () => {
   expect(trayIds(filled)).toEqual(['d'])
   expect(placeWaitingPhoto(small, 'gone', 0)).toBe(small)
   expect(placeWaitingPhoto(small, 'd', 9)).toBe(small)
+})
+
+test('the style changes alone, and round corners fit into small slots', () => {
+  const round = setStyle(full, { corners: 0.1, color: '#1f1d19' })
+  expect(round.style).toEqual({ gap: 0.02, edge: 0.02, corners: 0.1, color: '#1f1d19' })
+  expect(round.slots).toBe(full.slots)
+  // 10 percent of the short side, which is 2400 in a 4:5 collage
+  expect(cornerRadius(round, { width: 900, height: 1000 })).toBe(240)
+  expect(cornerRadius(round, { width: 360, height: 1000 })).toBe(180)
+  expect(setStyle(round, { corners: 0.1 })).toBe(round)
+})
+
+test('a collage from before the corners existed opens with square ones', () => {
+  const { corners: _, ...oldStyle } = full.style
+  const old = { ...full, style: { ...oldStyle, color: '#b93a58' } } as Collage
+  expect(completeCollage(old).style).toEqual({ gap: 0.02, edge: 0.02, corners: 0, color: '#b93a58' })
 })
 
 test('changes that change nothing return the same collage', () => {
