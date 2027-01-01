@@ -2,7 +2,8 @@
   <LayoutOptions v-if="group === 'layout'" :layout-id="collage.layoutId" />
   <ShapeOptions v-else-if="group === 'shape'" :shape="collage.shape" />
   <BorderOptions v-else-if="group === 'borders'" :collage />
-  <ColorOptions v-else :color="collage.style.color" />
+  <ColorOptions v-else-if="group === 'color'" :color="collage.style.color" :covered="collage.style.photo !== null" />
+  <PatternOptions v-else :collage />
   <GroupRow v-model="group" :label="t('editor.frameGroups')" :groups />
 </template>
 
@@ -14,9 +15,10 @@ import BorderOptions from './BorderOptions.vue'
 import ColorOptions from './ColorOptions.vue'
 import GroupRow from './GroupRow.vue'
 import LayoutOptions from './LayoutOptions.vue'
+import PatternOptions from './PatternOptions.vue'
 import ShapeOptions from './ShapeOptions.vue'
 
-type Group = 'layout' | 'shape' | 'borders' | 'color'
+type Group = 'layout' | 'shape' | 'borders' | 'color' | 'pattern'
 
 const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()
@@ -27,8 +29,9 @@ const groups = computed(() => {
     { id: 'shape', name: t('editor.shape') },
     { id: 'borders', name: t('editor.borders') },
     { id: 'color', name: t('editor.colour') },
+    { id: 'pattern', name: t('editor.pattern') },
   ]
-  // Polaroids have no lines, so only the colour behind them can be changed.
+  // Polaroids have no lines, so only what lies behind them can be changed.
   return all.filter(({ id }) => id !== 'borders' || collage.arrangement.direction !== 'free')
 })
 

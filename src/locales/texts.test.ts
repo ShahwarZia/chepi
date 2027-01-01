@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { PATTERNS } from '../model/patterns'
 import { STICKERS } from '../stickers/library'
 import en from './en.json'
 
@@ -22,5 +23,6 @@ test('every text in en.json is used and every used text exists', () => {
     used.add(`stickerGroups.${group}`)
     for (const name of names) used.add(`stickers.${name}`)
   }
+  for (const pattern of PATTERNS) used.add(`patterns.${pattern}`)
   expect([...used].sort()).toEqual(keysOf(en).sort())
 })

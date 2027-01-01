@@ -1,5 +1,5 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
-import { type Collage, completeCollage, type OldCollage, pictureIds } from '../model/collage'
+import { type Collage, completeCollage, type OldCollage, pictureIds, withoutCopies } from '../model/collage'
 import { type ImportedSticker, latestImported, latestUsed, type RecentSticker } from '../model/stickers'
 import type { OpenedPhoto } from '../photos/openPhoto'
 
@@ -29,7 +29,7 @@ function database(): Promise<IDBPDatabase<ChepiDatabase>> {
     connection = null
   }
   // iOS sometimes ends the connection of an app in the background. The next use opens a new one.
-  connection ??= openDB<ChepiDatabase>(NAME, 3, {
+  connection ??= openDB<ChepiDatabase>(NAME, 4, {
     async upgrade(db, oldVersion, _, transaction) {
       if (oldVersion < 1) {
         db.createObjectStore('collages', { keyPath: 'id' })
@@ -47,6 +47,14 @@ function database(): Promise<IDBPDatabase<ChepiDatabase>> {
         }
       }
       if (oldVersion < 3) db.createObjectStore('recent', { keyPath: 'key' })
+      if (oldVersion < 4) {
+        // One after another, because they can be large.
+        let cursor = await transaction.objectStore('collages').openCursor()
+        while (cursor) {
+          void cursor.update({ ...cursor.value, collage: withoutCopies(cursor.value.collage) })
+          cursor = await cursor.continue()
+        }
+      }
     },
     terminated: forget,
   }).catch((error: unknown) => {

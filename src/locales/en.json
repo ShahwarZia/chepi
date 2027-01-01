@@ -65,6 +65,7 @@
     "stickerGroups": "Sticker groups",
     "borders": "Borders",
     "colour": "Colour",
+    "pattern": "Pattern",
     "paste": "Paste",
     "fromPhotos": "Photos"
   },
@@ -84,6 +85,18 @@
     "sage": "Sage",
     "nightBlue": "Night blue",
     "own": "Own colour"
+  },
+  "patterns": {
+    "none": "None",
+    "dots": "Dots",
+    "stripes": "Stripes",
+    "checks": "Checks",
+    "squared": "Squared paper",
+    "scales": "Scales",
+    "confetti": "Confetti",
+    "hearts": "Hearts",
+    "stars": "Stars",
+    "photo": "Own photo"
   },
   "save": {
     "title": "Your collage",

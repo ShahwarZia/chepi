@@ -261,7 +261,7 @@ test('the last 20 imported stickers are kept, older ones leave no pictures behin
   await context.close()
 })
 
-test.each([1, 2])('storage of version %s is brought up to date, and older cut-outs are in Custom', async (version) => {
+test.each([1, 2, 3])('storage of version %s is brought up to date, and older cut-outs are in Custom', async (version) => {
   const { context, page, button } = await openStickers()
   await button('Custom').tap()
   await pick(page, button('Photos'), [await picture(page, 'image/png')])
@@ -282,11 +282,16 @@ test.each([1, 2])('storage of version %s is brought up to date, and older cut-ou
     request.onupgradeneeded = () => {
       const collageStore = request.result.createObjectStore('collages', { keyPath: 'id' })
       const pictureStore = request.result.createObjectStore('pictures')
-      for (const collage of collages) collageStore.put(collage)
+      // These versions saved a copy of every photo inside the collage.
+      const copy = { full: pictures[0], screen: pictures[0], small: pictures[0] }
+      for (const { collage, ...rest } of collages) {
+        collageStore.put({ ...rest, collage: { ...collage, slots: collage.slots.map((photo) => ({ ...photo, ...copy })) } })
+      }
       keys.forEach((key, index) => pictureStore.put(pictures[index], key))
       if (version < 2) return
       const importedStore = request.result.createObjectStore('imported', { keyPath: 'id' })
       for (const sticker of imported) importedStore.put(sticker)
+      if (version === 3) request.result.createObjectStore('recent', { keyPath: 'key' })
     }
     ;(await done(request)).close()
   }, version)
@@ -298,6 +303,15 @@ test.each([1, 2])('storage of version %s is brought up to date, and older cut-ou
   await button('Custom').tap()
   await button('Your cut-out 1').waitFor()
   expect(await stored(page)).toEqual([3, 1])
+  expect(await page.locator('.stage image').count()).toBe(3)
+  const photoKeys = await page.evaluate(async () => {
+    const done = (request) => new Promise((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const database = await done(indexedDB.open('chepi:/chepi/'))
+    const [stored] = await done(database.transaction('collages').objectStore('collages').getAll())
+    database.close()
+    return stored.collage.slots.map((photo) => Object.keys(photo).sort().join())
+  })
+  expect(new Set(photoKeys)).toEqual(new Set(['centerX,centerY,height,id,width,zoom']))
   expect(page.problems).toEqual([])
   await context.close()
 })

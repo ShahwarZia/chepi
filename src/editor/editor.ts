@@ -125,7 +125,8 @@ export const useEditorStore = defineStore('editor', () => {
       } else if (photo) {
         urls.add(photo.id, photo.screen)
         unsavedPhotos.set(photo.id, photo)
-        job.done(photo)
+        // Only the facts. The pictures themselves are stored apart from the collage.
+        job.done({ id: photo.id, width: photo.width, height: photo.height })
       } else {
         failed++
       }
@@ -560,6 +561,10 @@ export const useEditorStore = defineStore('editor', () => {
     change((state) => setStyle(state, style))
   }
 
+  function setBackgroundPhoto(file: File) {
+    void openPhotos([{ file, slot: -1, adds: false, done: (photo) => changeStyle({ photo }) }])
+  }
+
   function endGesture() {
     gestureStart = null
     guide.value = null
@@ -620,6 +625,7 @@ export const useEditorStore = defineStore('editor', () => {
     guide,
     previewStyle,
     changeStyle,
+    setBackgroundPhoto,
     endGesture,
   }
 })
