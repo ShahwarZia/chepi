@@ -101,6 +101,56 @@ test('a photo is turned the way the camera was held', async () => {
   await context.close()
 })
 
+test('a waiting photo swaps with a photo or fills an empty slot, in one undo step', async () => {
+  const { context, page } = await newPhone(browser)
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto(REAL)
+  await pick(page, button('Pick photos'), await samplePhotos(browser, 4))
+  await button('Layout 1').tap()
+  await button('Save').waitFor()
+  await button('Frames').tap()
+  await button('Layout').tap()
+  await button('2 photos').tap()
+  await button('Layout 1').tap()
+  await button('Done').tap()
+  const state = () =>
+    page.evaluate(() => [
+      [...document.querySelectorAll('.stage svg > *:not(:first-child)')]
+        .filter((place) => place.matches('svg, .empty'))
+        .map((place) => place.querySelector('image')?.getAttribute('href') ?? null),
+      [...document.querySelectorAll('.tray img')].map((image) => image.src),
+    ])
+  const [[a, b], [c, d]] = await state()
+  expect(new Set([a, b, c, d]).size).toBe(4)
+
+  // Tapping it again cancels: the collage does not react to taps any more.
+  await button('Waiting photo 1').tap()
+  expect(await button('Waiting photo 1').getAttribute('aria-pressed')).toBe('true')
+  await button('Waiting photo 1').tap()
+  expect(await button('Waiting photo 1').getAttribute('aria-pressed')).toBe('false')
+  expect(await button('Photo 2').count()).toBe(0)
+
+  await button('Waiting photo 1').tap()
+  await button('Photo 2').tap()
+  expect(await state()).toEqual([[a, c], [b, d]])
+  await button('Undo').tap()
+  expect(await state()).toEqual([[a, b], [c, d]])
+  await button('Redo').tap()
+  expect(await state()).toEqual([[a, c], [b, d]])
+
+  await button('Pictures').tap()
+  await button('Photo 1').tap()
+  await button('Remove').tap()
+  await button('Frames').tap()
+  await button('Waiting photo 2').tap()
+  await button('Add a photo').tap()
+  expect(await state()).toEqual([[d, c], [b]])
+  await button('Undo').tap()
+  expect(await state()).toEqual([[null, c], [b, d]])
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
 test('start with a layout, change layout and shape, extra photos wait in the tray', async () => {
   const { context, page } = await newPhone(browser)
   await page.goto(REAL)

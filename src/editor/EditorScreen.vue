@@ -10,7 +10,7 @@
         </button>
       </div>
       <!-- The placeholder keeps undo and redo in their place while there is nothing to save. -->
-      <button class="main-button" :class="{ hidden: !editor.canSave }" @click="app.screen = 'save'">
+      <button class="main-button" :class="{ hidden: !editor.canSave }" @click="save">
         {{ t('editor.save') }}
       </button>
     </ScreenHeader>
@@ -28,6 +28,14 @@
       <FramesTools v-else :collage="editor.collage" />
     </section>
     <BottomSheet
+      v-if="askingAboutEmpty"
+      :title="t('editor.emptyQuestion', editor.emptySlots)"
+      @close="askingAboutEmpty = false"
+    >
+      <button class="main" @click="app.screen = 'save'">{{ t('editor.saveAnyway') }}</button>
+      <button @click="askingAboutEmpty = false">{{ t('editor.goBack') }}</button>
+    </BottomSheet>
+    <BottomSheet
       v-if="editor.askingToLeave"
       :title="t('editor.leaveQuestion')"
       @close="editor.askingToLeave = false"
@@ -39,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../ui/app'
 import AppIcon from '../ui/AppIcon.vue'
@@ -52,6 +61,13 @@ import PicturesTools from './PicturesTools.vue'
 const { t } = useI18n()
 const app = useAppStore()
 const editor = useEditorStore()
+
+const askingAboutEmpty = ref(false)
+
+function save() {
+  if (editor.emptySlots > 0) askingAboutEmpty.value = true
+  else app.screen = 'save'
+}
 </script>
 
 <style scoped>

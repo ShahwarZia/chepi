@@ -6,6 +6,7 @@ import {
   createCollage,
   movePhotoInSlot,
   photosOf,
+  placeWaitingPhoto,
   removePhoto,
   replacePhoto,
   setLayout,
@@ -62,6 +63,18 @@ test('remove keeps the slot, swap exchanges photos and also empty slots', () => 
   expect(ids(removed)).toEqual(['a', null, 'c', 'd', 'e'])
   expect(ids(swapPhotos(removed, 0, 1))).toEqual([null, 'a', 'c', 'd', 'e'])
   expect(ids(full)).toEqual(['a', 'b', 'c', 'd', 'e'])
+})
+
+test('a waiting photo swaps with a photo or fills an empty slot', () => {
+  const small = withLayout(full, 'rows-1-2')
+  const swapped = placeWaitingPhoto(small, 'd', 1)
+  expect(ids(swapped)).toEqual(['a', 'd', 'c'])
+  expect(trayIds(swapped)).toEqual(['b', 'e'])
+  const filled = placeWaitingPhoto(removePhoto(small, 0), 'e', 0)
+  expect(ids(filled)).toEqual(['e', 'b', 'c'])
+  expect(trayIds(filled)).toEqual(['d'])
+  expect(placeWaitingPhoto(small, 'gone', 0)).toBe(small)
+  expect(placeWaitingPhoto(small, 'd', 9)).toBe(small)
 })
 
 test('changes that change nothing return the same collage', () => {

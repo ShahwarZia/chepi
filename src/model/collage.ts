@@ -85,6 +85,15 @@ export function swapPhotos(collage: Collage, a: number, b: number): Collage {
   return withSlot(withSlot(collage, a, second), b, first)
 }
 
+/** Puts a waiting photo into `slot`. A photo that is already there waits in its place. */
+export function placeWaitingPhoto(collage: Collage, photoId: string, slot: number): Collage {
+  const waiting = collage.tray.find(({ id }) => id === photoId)
+  const old = collage.slots[slot]
+  if (!waiting || old === undefined) return collage
+  const tray = collage.tray.flatMap((photo) => (photo !== waiting ? [photo] : old ? [old] : []))
+  return { ...withSlot(collage, slot, waiting), tray }
+}
+
 /** Positions in `gesture` are in the units of `canvasSize`. */
 export function movePhotoInSlot(collage: Collage, slot: number, gesture: Gesture): Collage {
   const photo = collage.slots[slot]

@@ -10,6 +10,7 @@ import {
   MAX_PHOTOS,
   movePhotoInSlot,
   photosOf,
+  placeWaitingPhoto,
   removePhoto,
   replacePhoto,
   setLayout,
@@ -50,6 +51,10 @@ export const useEditorStore = defineStore('editor', () => {
 
   /** How many photos were chosen at the start. Null if the user starts with a layout. */
   const chosenPhotos = ref<number | null>(null)
+
+  /** The photo in the tray that the next tap in the collage puts there. */
+  const waitingId = ref<string | null>(null)
+  const selectedWaiting = computed(() => collage.value?.tray.find(({ id }) => id === waitingId.value)?.id ?? null)
 
   const urls = new PictureUrls()
 
@@ -100,6 +105,7 @@ export const useEditorStore = defineStore('editor', () => {
   let askedForStorage = false
   const askingToLeave = ref(false)
 
+  const emptySlots = computed(() => collage.value?.slots.filter((photo) => !photo).length ?? 0)
   const canSave = computed(() => !progress.value && collage.value !== null && photosOf(collage.value).length > 0)
 
   // Every change, undo and redo makes a new history, so no change can be forgotten.
@@ -241,12 +247,14 @@ export const useEditorStore = defineStore('editor', () => {
 
   function undoStep() {
     endGesture()
+    waitingId.value = null
     swapping.value = false
     if (history.value) history.value = undo(history.value)
   }
 
   function redoStep() {
     endGesture()
+    waitingId.value = null
     swapping.value = false
     if (history.value) history.value = redo(history.value)
   }
@@ -272,12 +280,24 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function select(slot: number | null) {
+    waitingId.value = null
     swapping.value = false
     selectedPhoto.value = slot === null ? null : (collage.value?.slots[slot]?.id ?? null)
   }
 
+  /** A tap on a photo in the tray. A second tap on the same photo cancels. */
+  function tapWaiting(photoId: string) {
+    waitingId.value = selectedWaiting.value === photoId ? null : photoId
+  }
+
   /** A tap on a place in the collage. Returns false if the place is empty and needs a photo. */
   function tapSlot(slot: number): boolean {
+    const waiting = selectedWaiting.value
+    if (waiting !== null) {
+      waitingId.value = null
+      change((state) => placeWaitingPhoto(state, waiting, slot))
+      return true
+    }
     const from = selectedSlot.value
     if (swapping.value && from !== null) {
       swapping.value = false
@@ -342,6 +362,7 @@ export const useEditorStore = defineStore('editor', () => {
     close,
     askingToLeave,
     canSave,
+    emptySlots,
     loadFullPhoto,
     chooseLayout,
     chooseShape,
@@ -355,6 +376,8 @@ export const useEditorStore = defineStore('editor', () => {
     selectedSlot,
     select,
     tapSlot,
+    selectedWaiting,
+    tapWaiting,
     swapping,
     toggleSwap,
     removeSelected,

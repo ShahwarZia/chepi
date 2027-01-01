@@ -155,6 +155,28 @@ test('share gets the finished picture directly after the tap', async () => {
   await context.close()
 })
 
+test('saving with empty slots asks first and says how many', async () => {
+  const { context, page, button } = await openCollage(3)
+  const remove = async (photo) => {
+    await button(photo).tap()
+    await button('Remove').tap()
+  }
+  await remove('Photo 1')
+  await button('Save').tap()
+  await page.getByText('1 place is still empty.').waitFor()
+  await button('Go back').tap()
+  expect(await page.getByRole('dialog').count()).toBe(0)
+  expect(await openPhotos(page).count()).toBe(2)
+
+  await remove('Photo 2')
+  await button('Save').tap()
+  await page.getByText('2 places are still empty.').waitFor()
+  await button('Save anyway').tap()
+  expect((await savedPicture(page)).width).toBe(2400)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
 test('without a share menu only the press and hold text is shown', async () => {
   const { context, page, button } = await openCollage(2)
   await page.evaluate(() => {

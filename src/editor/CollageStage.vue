@@ -8,7 +8,7 @@
           <AppIcon name="plus" :size="28" />
         </button>
         <button
-          v-else-if="editor.mode === 'pictures'"
+          v-else-if="editor.mode === 'pictures' || editor.selectedWaiting !== null"
           class="slot"
           :class="{ selected: slot === editor.selectedSlot }"
           :style

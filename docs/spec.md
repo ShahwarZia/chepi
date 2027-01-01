@@ -65,6 +65,7 @@ See `docs/design.png`.
 - **1 to 9 photos.** If more are chosen, the first 9 are used and a message says so.
 - **Canvas shapes:** 1:1, 4:5, 9:16, 2:3, 3:2. Default 4:5.
 - Layout and shape can be changed at any time. The photos move along in order. Extra photos wait in a tray and are not lost.
+- **Tray:** tapping a waiting photo selects it. Tapping a photo in the collage then swaps the two, tapping an empty slot fills it. Tapping the waiting photo again cancels. This is one undo step.
 
 **Grids (22).** "Rows 2+3" means two photos in the top row and three in the bottom row. Equal sizes unless noted.
 
@@ -142,6 +143,7 @@ Behind the **Style** button, for the whole collage:
 ### 3.10 Saving and sharing
 
 - **Save** opens a screen with the finished picture. **Share** opens the phone's share menu. A short text says that pressing and holding the picture also saves it.
+- If slots are empty, **Save** asks first and says how many, with **Save anyway** and **Go back**. Empty slots stay blank in the saved picture.
 - JPEG, 3000 px on the long side, quality 0.92, no watermark.
 - If sharing is not available, only the press and hold text is shown.
 - Create the picture before the user taps Share. iOS only opens the share menu directly after a tap.
@@ -149,7 +151,7 @@ Behind the **Style** button, for the whole collage:
 ### 3.11 My collages
 
 - This is the start screen. The latest collage is large, the others sit below in a row that can be swiped. Without collages, a short friendly text stands in their place.
-- A collage is named by the day it was last changed: "Today", "Yesterday", "28 December". It also shows its number of photos. Own names are not possible.
+- A collage is named by the day it was last changed: "Today", "Yesterday", "28 December". The large, latest collage also shows its number of photos, the small ones show only the day. Own names are not possible.
 - Every collage saves itself after each change, also if the app is closed right after it.
 - Tapping opens it. A small menu on each collage offers **Copy** and **Delete**.
 - Delete asks first: "Delete this collage?" with **Delete** and **Keep**.

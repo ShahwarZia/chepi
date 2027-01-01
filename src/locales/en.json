@@ -46,7 +46,12 @@
     "save": "Save",
     "leaveQuestion": "This collage is not saved. Leave anyway?",
     "stay": "Stay",
-    "leave": "Leave without saving"
+    "leave": "Leave without saving",
+    "waitingPhoto": "Waiting photo {number}",
+    "hintWaiting": "Tap its new place",
+    "emptyQuestion": "{n} place is still empty. | {n} places are still empty.",
+    "saveAnyway": "Save anyway",
+    "goBack": "Go back"
   },
   "save": {
     "title": "Your collage",
