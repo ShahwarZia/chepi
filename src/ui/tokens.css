@@ -1,0 +1,28 @@
+/* The only place for colours, radii and font sizes. Values come from docs/design.html. */
+:root {
+  /* One warm grey in five shades, from light to dark */
+  --grey-1: #f1f0ee;
+  --grey-2: #e5e4e0;
+  --grey-3: #d8d5d0;
+  --grey-4: #c7c4bc;
+  --grey-5: #b5b0a6;
+
+  --ink: #1f1d19;
+  --on-ink: #ffffff;
+  --backdrop: rgb(31 29 25 / 40%);
+
+  --radius-small: 12px;
+  --radius-button: 16px;
+
+  --text: 16px;
+  --text-large: 18px;
+  --text-title: 30px;
+  --line: 1.35;
+  --line-title: 1.15;
+
+  --regular: 400;
+  --medium: 500;
+  --semibold: 600;
+
+  --font: 'Hanken Grotesk Variable', system-ui, sans-serif;
+}

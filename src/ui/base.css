@@ -1,0 +1,74 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --phone-width: 430px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html {
+  /* Scrolling inside lists is fine, zooming the page is not. */
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--grey-5);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text);
+  font-weight: var(--regular);
+  line-height: var(--line);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Fixed, so that iOS cannot scroll or bounce the page itself. */
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: var(--phone-width);
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--grey-4);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
