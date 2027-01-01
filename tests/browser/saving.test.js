@@ -133,6 +133,37 @@ test.each([
   await context.close()
 })
 
+test.each([
+  [5, 'Layout 4', '4:5'],
+  [9, 'Layout 3', '3:2'],
+])('the saved picture matches the screen: %s Polaroids, %s, %s', async (count, layout, shape) => {
+  const { context, page, cdp, button } = await openCollage(count, { scale: 2, layout })
+  await button('Frames').tap()
+  if (shape !== '4:5') {
+    await button('Shape').tap()
+    await button(shape).tap()
+    await button('Done').tap()
+  }
+  await button('Style').tap()
+  await button('Sage').tap()
+  await button('Done').tap()
+  const untouched = await onScreen(page)
+  // Over the edge, larger and turned
+  const [x, y] = await middleOf(button('Photo 1'))
+  await touch(page, cdp, [[[x - 15, y], [x - 50, y - 50]], [[x + 15, y], [x - 10, y - 10]]])
+  await button('Pictures').tap()
+  const screen = await onScreen(page)
+  await button('Save').tap()
+  const saved = await savedPicture(page)
+  const same = await difference(page, screen, saved)
+  const other = await difference(page, untouched, saved)
+  console.log(`${count} Polaroids, ${shape}: ${same.toFixed(2)}, before the last move: ${other.toFixed(2)}`)
+  expect(same).toBeLessThan(2)
+  expect(other).toBeGreaterThan(same * 2)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
 test('a collage is complete after closing and opening the app', async () => {
   const { context, page, cdp, button } = await openCollage(5)
   await button('Frames').tap()
@@ -158,6 +189,29 @@ test('a collage is complete after closing and opening the app', async () => {
   await again.getByText('1 photo waiting').waitFor()
   await named(again)('Save').tap()
   expect((await savedPicture(again)).width).toBe(2400)
+  await context.close()
+})
+
+test('a collage from the version before the Polaroids opens as it was', async () => {
+  const { context, page, button } = await openCollage(3)
+  const before = await onScreen(page)
+  await button('Back to my collages').tap()
+  await page.evaluate(async () => {
+    const done = (request) => new Promise((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const database = await done(indexedDB.open('chepi:/chepi/'))
+    const store = database.transaction('collages', 'readwrite').objectStore('collages')
+    const [stored] = await done(store.getAll())
+    // Until phase 5, every collage had a "grid" here.
+    const { arrangement: grid, ...rest } = stored.collage
+    await done(store.put({ ...stored, collage: { ...rest, grid } }))
+    database.close()
+  })
+  await page.reload()
+  await button('Today, 3 photos').tap()
+  await expect.poll(() => openPhotos(page).count()).toBe(3)
+  await page.waitForTimeout(300)
+  expect(await difference(page, before, await onScreen(page))).toBeLessThan(0.5)
+  expect(page.problems).toEqual([])
   await context.close()
 })
 

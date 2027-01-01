@@ -25,10 +25,11 @@ export function useLineDrag({ frame, collage, enabled }: Options) {
 
   function nearestLine(finger: Point) {
     const box = frame()
-    const { shape, grid, style } = collage()
+    const { shape, arrangement, style } = collage()
+    if (arrangement.direction === 'free') return undefined
     const reach = REACH * unitsPerPixel(box, shape)
     const { x, y } = toCanvas(box, shape, finger)
-    return gridLines(grid, style, canvasSize(shape))
+    return gridLines(arrangement, style, canvasSize(shape))
       .map(({ line, segment }) => {
         const [across, along] = segment.upright ? [x, y] : [y, x]
         const beyond = Math.max(segment.start - along, along - segment.start - segment.length, 0)

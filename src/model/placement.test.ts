@@ -26,7 +26,7 @@ test('a photo always fills its slot, for random photos, slots, drags and zooms',
   const random = seededRandom(1)
   for (let round = 0; round < 3000; round++) {
     const shape = SHAPE_IDS[Math.floor(random(0, SHAPE_IDS.length))]!
-    const grid = GRIDS[Math.floor(random(0, GRIDS.length))]!.grid
+    const grid = GRIDS[Math.floor(random(0, GRIDS.length))]!.arrangement
     const rects = slotRects(grid, { gap: random(0, 0.05), edge: random(0, 0.05) }, canvasSize(shape))
     const photo = { id: 'a', width: Math.round(random(1, 3000)), height: Math.round(random(1, 3000)) }
     let placed = placeInMiddle(photo)

@@ -3,6 +3,7 @@
     <div class="line">
       <p v-if="editor.progress" class="hint" role="status">{{ t('editor.opening', editor.progress) }}</p>
       <PhotoTray v-else-if="collage.tray.length > 0" :photos="collage.tray" />
+      <p v-else-if="collage.arrangement.direction === 'free'" class="hint">{{ t('editor.hintPolaroids') }}</p>
       <p v-else-if="collage.slots.length > 1" class="hint">{{ t('editor.hintLines') }}</p>
     </div>
     <div class="tools">
@@ -28,7 +29,7 @@
         :aria-pressed="layout.id === collage.layoutId"
         @click="editor.chooseLayout(layout)"
       >
-        <LayoutPreview class="preview" :grid="layout.grid" :shape="collage.shape" />
+        <LayoutPreview class="preview" :arrangement="layout.arrangement" :shape="collage.shape" />
       </button>
     </div>
     <PhotoCountRow v-if="editor.framesPanel === 'layout'" v-model="count" />

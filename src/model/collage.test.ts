@@ -18,7 +18,7 @@ import {
 } from './collage'
 
 const photo = (id: string) => ({ id, width: 3000, height: 2000 })
-const grid = (id: string) => GRIDS.find((layout) => layout.id === id)!.grid
+const grid = (id: string) => GRIDS.find((layout) => layout.id === id)!.arrangement
 const withLayout = (collage: Collage, id: string) => setLayout(collage, id, grid(id))
 const ids = (collage: Collage) => collage.slots.map((slot) => slot?.id ?? null)
 const trayIds = (collage: Collage) => collage.tray.map(({ id }) => id)
@@ -43,7 +43,7 @@ test('photos move along in order, extra photos wait in the tray and come back', 
 test('no photo is ever lost when the layout changes', () => {
   let collage = full
   for (const layout of [...GRIDS, ...[...GRIDS].reverse()]) {
-    collage = setLayout(collage, layout.id, layout.grid)
+    collage = setLayout(collage, layout.id, layout.arrangement)
     expect([...photosOf(collage), ...collage.tray].map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd', 'e'])
   }
 })

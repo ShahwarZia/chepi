@@ -7,7 +7,7 @@ import { seededRandom } from './random.test-helper'
 
 const SPACING = { gap: 0.02, edge: 0.02 }
 const SQUARE = canvasSize('1:1')
-const grid = (id: string) => GRIDS.find((layout) => layout.id === id)!.grid
+const grid = (id: string) => GRIDS.find((layout) => layout.id === id)!.arrangement
 const positionOf = (of: Grid, line: Line) =>
   gridLines(of, SPACING, SQUARE).find((other) => JSON.stringify(other.line) === JSON.stringify(line))!.segment.position
 
@@ -42,7 +42,7 @@ test('no gaps, no overlaps, no tiny slots, for random lines, spacing and shapes 
   const random = seededRandom(7)
   for (const layout of GRIDS) {
     for (let round = 0; round < 15; round++) {
-      let current = layout.grid
+      let current = layout.arrangement
       for (let step = 0; step < 12; step++) {
         // Another shape and spacing in every step, up to the limits of the style
         const canvas = canvasSize(SHAPE_IDS[Math.floor(random(0, SHAPE_IDS.length))]!)

@@ -7,6 +7,7 @@ export const ICONS = {
   layout: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 11.5h17M14 3.5v8M9.5 11.5v9"/>',
   shape: '<rect x="3" y="3" width="11" height="18" rx="2"/><path d="M17 8h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>',
   style: '<path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="3"/><circle cx="10" cy="17" r="3"/>',
+  turn: '<path d="M5 12a7 7 0 1 0 2.5-5.4L5 9"/><path d="M5 4v5h5"/>',
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   remove: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

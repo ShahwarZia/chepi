@@ -1,6 +1,7 @@
 import { onUnmounted } from 'vue'
-import { type Collage, collageRects } from '../model/collage'
+import type { Collage } from '../model/collage'
 import type { Point } from '../model/placement'
+import { type FrameGesture, normalAngle } from '../model/polaroids'
 import { useEditorStore } from './editor'
 import { TAP_DISTANCE, toCanvas as toCanvasOf } from './screenPosition'
 
@@ -8,32 +9,30 @@ type Options = {
   frame: () => DOMRect | undefined
   collage: () => Collage
   enabled: () => boolean
+  /** Which slot the fingers move. `current` is the choice of the fingers before this one. */
+  pick: (finger: Point, count: number, current: number | null) => number | null
+  /** The fingers start to move the slot. */
+  begin: (slot: number) => void
+  move: (slot: number, gesture: FrameGesture) => void
 }
 
-/** One finger moves a photo inside its frame, two fingers also zoom it. */
-export function usePhotoGestures({ frame, collage, enabled }: Options) {
+/** One finger moves something, two fingers also resize and turn it. Positions are in canvas units. */
+export function useFingers({ frame, collage, enabled, pick, begin, move }: Options) {
   const editor = useEditorStore()
   const fingers = new Map<number, Point>()
   let slot: number | null = null
   let moving = false
   let suppressClick = false
-  let start = { middle: { x: 0, y: 0 }, distance: 0 }
+  let start = { middle: { x: 0, y: 0 }, distance: 0, angle: 0 }
 
   const toCanvas = (position: Point) => toCanvasOf(frame(), collage().shape, position)
-
-  function photoAt(position: Point): number | null {
-    const { x, y } = toCanvas(position)
-    const index = collageRects(collage()).findIndex(
-      (rect) => x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height,
-    )
-    return collage().slots[index] ? index : null
-  }
 
   function measure() {
     const [first = { x: 0, y: 0 }, second = first] = fingers.values()
     return {
       middle: { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 },
       distance: Math.hypot(first.x - second.x, first.y - second.y),
+      angle: (Math.atan2(second.y - first.y, second.x - first.x) * 180) / Math.PI,
     }
   }
 
@@ -54,7 +53,7 @@ export function usePhotoGestures({ frame, collage, enabled }: Options) {
     }
     if (!enabled() || fingers.size === 2) return
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    slot ??= photoAt({ x: event.clientX, y: event.clientY })
+    slot = pick(toCanvas({ x: event.clientX, y: event.clientY }), fingers.size, slot)
     restart()
   }
 
@@ -65,19 +64,22 @@ export function usePhotoGestures({ frame, collage, enabled }: Options) {
     const now = measure()
     if (!moving) {
       const moved = Math.hypot(now.middle.x - start.middle.x, now.middle.y - start.middle.y)
-      if (Math.max(moved, Math.abs(now.distance - start.distance)) < TAP_DISTANCE) return
+      // How far a finger has gone around the middle, for fingers that only turn
+      const turned = (Math.abs(normalAngle(now.angle - start.angle)) * Math.PI * start.distance) / 360
+      if (Math.max(moved, turned, Math.abs(now.distance - start.distance)) < TAP_DISTANCE) return
       moving = true
       suppressClick = true
-      editor.select(slot)
+      begin(slot)
       // Keeps a mouse connected when it leaves the collage. Fingers always stay connected.
       if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(event.pointerId)
       restart()
       return
     }
-    editor.gesture(slot, {
+    move(slot, {
       from: toCanvas(start.middle),
       to: toCanvas(now.middle),
       scale: start.distance > 0 ? now.distance / start.distance : 1,
+      angle: fingers.size > 1 ? normalAngle(now.angle - start.angle) : null,
     })
   }
 

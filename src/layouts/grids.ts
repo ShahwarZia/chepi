@@ -1,21 +1,24 @@
+import type { Arrangement } from '../model/collage'
 import type { Band, Grid } from '../model/grid'
+import { POLAROID_LAYOUTS } from './polaroids'
 
-export type Layout = { id: string; photos: number; grid: Grid }
+export type Layout = { id: string; photos: number; arrangement: Arrangement }
+type GridLayout = Layout & { arrangement: Grid }
 
 function band(cells: number, size = 1): Band {
   return { size, cells: Array<number>(cells).fill(1) }
 }
 
-function layout(id: string, direction: Grid['direction'], ...bands: Band[]): Layout {
+function layout(id: string, direction: Grid['direction'], ...bands: Band[]): GridLayout {
   return {
     id,
     photos: bands.reduce((sum, { cells }) => sum + cells.length, 0),
-    grid: { direction, bands },
+    arrangement: { direction, bands },
   }
 }
 
 // The ids are stored in saved collages. Never rename or reuse one.
-export const GRIDS: readonly Layout[] = [
+export const GRIDS: readonly GridLayout[] = [
   layout('single', 'rows', band(1)),
 
   layout('side-by-side', 'rows', band(2)),
@@ -49,5 +52,5 @@ export const GRIDS: readonly Layout[] = [
 ]
 
 export function layoutsFor(photos: number): Layout[] {
-  return GRIDS.filter((grid) => grid.photos === photos)
+  return [...GRIDS, ...POLAROID_LAYOUTS].filter((layout) => layout.photos === photos)
 }

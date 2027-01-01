@@ -5,12 +5,14 @@ import { i18n } from '../locales/i18n'
 import type { Shape } from '../model/canvas'
 import {
   addPhoto,
+  bringSlotToFront,
   type Collage,
   type CollageStyle,
   createCollage,
   MAX_PHOTOS,
   moveCollageLine,
   movePhotoInSlot,
+  movePolaroid as movePolaroidInCollage,
   photosOf,
   placeWaitingPhoto,
   removePhoto,
@@ -23,6 +25,7 @@ import {
 import { addStep, changeAllSteps, type History, redo, startHistory, undo } from '../model/history'
 import type { Line, Segment } from '../model/lines'
 import type { Gesture } from '../model/placement'
+import type { FrameGesture } from '../model/polaroids'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
 import { isStorageFull, loadPicture, saveCollage, type StoredCollage } from '../storage/database'
@@ -57,6 +60,10 @@ export const useEditorStore = defineStore('editor', () => {
     const slot = collage.value?.slots.findIndex((photo) => photo?.id === selectedPhoto.value) ?? -1
     return selectedPhoto.value === null || slot === -1 ? null : slot
   })
+
+  /** The selected Polaroid in Frames mode. It can also be an empty one, so this is a slot. */
+  const selectedFrame = ref<number | null>(null)
+  const isMoving = computed(() => draft.value !== null)
 
   /** How many photos were chosen at the start. Null if the user starts with a layout. */
   const chosenPhotos = ref<number | null>(null)
@@ -163,7 +170,7 @@ export const useEditorStore = defineStore('editor', () => {
     const layout = layoutsFor(chosen.length)[0]
     if (!layout) return
     chosenPhotos.value = chosen.length
-    history.value = startHistory(createCollage(layout.id, layout.grid))
+    history.value = startHistory(createCollage(layout.id, layout.arrangement))
     app.screen = 'layouts'
     void openPhotos(
       chosen.map((file, slot) => ({
@@ -179,10 +186,12 @@ export const useEditorStore = defineStore('editor', () => {
     app.screen = 'layouts'
   }
 
-  function chooseFirstLayout({ id: layoutId, grid }: Layout) {
+  function chooseFirstLayout({ id: layoutId, arrangement }: Layout) {
     id = crypto.randomUUID()
     history.value = startHistory(
-      collage.value ? setLayout(collage.value, layoutId, grid) : createCollage(layoutId, grid),
+      collage.value
+        ? setLayout(collage.value, layoutId, arrangement)
+        : createCollage(layoutId, arrangement),
     )
     mode.value = 'pictures'
     select(null)
@@ -256,22 +265,22 @@ export const useEditorStore = defineStore('editor', () => {
     if (gestureStart) gestureStart = step(gestureStart)
   }
 
-  function undoStep() {
+  function travel(step: typeof undo) {
     endGesture()
     waitingId.value = null
     swapping.value = false
-    if (history.value) history.value = undo(history.value)
+    const layoutId = collage.value?.layoutId
+    if (history.value) history.value = step(history.value)
+    // Another layout may not have a frame with this number.
+    if (collage.value?.layoutId !== layoutId) selectedFrame.value = null
   }
 
-  function redoStep() {
-    endGesture()
-    waitingId.value = null
-    swapping.value = false
-    if (history.value) history.value = redo(history.value)
-  }
+  const undoStep = () => travel(undo)
+  const redoStep = () => travel(redo)
 
-  function chooseLayout({ id, grid }: Layout) {
-    change((state) => setLayout(state, id, grid))
+  function chooseLayout({ id, arrangement }: Layout) {
+    select(null)
+    change((state) => setLayout(state, id, arrangement))
   }
 
   function chooseShape(shape: Shape) {
@@ -294,6 +303,7 @@ export const useEditorStore = defineStore('editor', () => {
   function select(slot: number | null) {
     waitingId.value = null
     swapping.value = false
+    selectedFrame.value = null
     selectedPhoto.value = slot === null ? null : (collage.value?.slots[slot]?.id ?? null)
   }
 
@@ -308,6 +318,12 @@ export const useEditorStore = defineStore('editor', () => {
     if (waiting !== null) {
       waitingId.value = null
       change((state) => placeWaitingPhoto(state, waiting, slot))
+      return true
+    }
+    if (mode.value === 'frames') {
+      if (!collage.value?.slots[slot]) return false
+      selectedFrame.value = slot
+      change((state) => bringSlotToFront(state, slot))
       return true
     }
     const from = selectedSlot.value
@@ -352,6 +368,15 @@ export const useEditorStore = defineStore('editor', () => {
 
   function gesture(slot: number, fingers: Gesture) {
     if (gestureStart) draft.value = movePhotoInSlot(gestureStart, slot, fingers)
+  }
+
+  function beginPolaroid(slot: number) {
+    waitingId.value = null
+    selectedFrame.value = slot
+  }
+
+  function movePolaroid(slot: number, fingers: FrameGesture) {
+    if (gestureStart) draft.value = movePolaroidInCollage(gestureStart, slot, fingers)
   }
 
   function dragLine(line: Line, position: number, snapDistance: number) {
@@ -414,6 +439,10 @@ export const useEditorStore = defineStore('editor', () => {
     replaceSelected,
     startGesture,
     gesture,
+    isMoving,
+    selectedFrame,
+    beginPolaroid,
+    movePolaroid,
     dragLine,
     guide,
     framesPanel,
