@@ -1,12 +1,12 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
-import type { Collage } from '../model/collage'
+import { type Collage, completeCollage, type OldCollage } from '../model/collage'
 import type { OpenedPhoto } from '../photos/openPhoto'
 
 export type StoredCollage = { id: string; changedAt: number; collage: Collage }
 export type PictureSize = 'full' | 'screen' | 'small'
 
 interface ChepiDatabase extends DBSchema {
-  collages: { key: string; value: StoredCollage }
+  collages: { key: string; value: Omit<StoredCollage, 'collage'> & { collage: OldCollage } }
   /** The JPEG copies of the photos. They are large, so they are stored only once. */
   pictures: { key: [photoId: string, size: PictureSize]; value: ArrayBuffer }
 }
@@ -55,7 +55,9 @@ export async function saveCollage(stored: StoredCollage, newPhotos: OpenedPhoto[
 /** All collages, the latest first. */
 export async function loadCollages(): Promise<StoredCollage[]> {
   const collages = await (await database()).getAll('collages')
-  return collages.sort((a, b) => b.changedAt - a.changedAt)
+  return collages
+    .map((stored) => ({ ...stored, collage: completeCollage(stored.collage) }))
+    .sort((a, b) => b.changedAt - a.changedAt)
 }
 
 export async function loadPicture(photoId: string, size: PictureSize): Promise<ArrayBuffer | undefined> {

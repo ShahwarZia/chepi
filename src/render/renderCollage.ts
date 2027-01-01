@@ -1,8 +1,22 @@
 import { canvasSize } from '../model/canvas'
-import { type Collage, collageRects, cornerRadius } from '../model/collage'
+import { type Collage, collagePlaces, cornerRadius, drawOrder } from '../model/collage'
 import { visibleRect } from '../model/placement'
+import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
 
 const QUALITY = 0.92
+
+function drawPaper(context: OffscreenCanvasRenderingContext2D, { frame, angle }: Place) {
+  const { offset, blur, color, opacity } = POLAROID.shadow
+  context.fillStyle = POLAROID.color
+  context.shadowColor = `${color}${Math.round(opacity * 255).toString(16)}`
+  // A canvas measures the blur twice as large as SVG, and it does not turn the shadow.
+  context.shadowBlur = blur * frame.width * 2
+  const { x, y } = turn({ x: 0, y: offset * frame.width }, { x: 0, y: 0 }, angle)
+  context.shadowOffsetX = x
+  context.shadowOffsetY = y
+  context.fillRect(frame.x, frame.y, frame.width, frame.height)
+  context.shadowColor = 'transparent'
+}
 
 /** Draws the collage in full size. The screen uses the same data, so both look the same. */
 export async function renderCollage(
@@ -18,9 +32,13 @@ export async function renderCollage(
   context.fillRect(0, 0, width, height)
 
   // One after another, because an opened photo needs much memory.
-  for (const [index, rect] of collageRects(collage).entries()) {
-    const photo = collage.slots[index]
-    if (!photo) continue
+  const places = collagePlaces(collage)
+  for (const slot of drawOrder(collage)) {
+    const photo = collage.slots[slot]
+    const place = places[slot]
+    // An empty Polaroid is left out completely, like an empty place in a grid.
+    if (!photo || !place) continue
+    const rect = place.photo
     const jpeg = await loadPhoto(photo.id)
     // Better no picture than one with a hole in it.
     if (!jpeg) throw new Error('A photo is missing')
@@ -33,6 +51,13 @@ export async function renderCollage(
     const bottom = Math.round(rect.y + rect.height)
     const radius = cornerRadius(collage, rect)
     context.save()
+    if (collage.arrangement.direction === 'free') {
+      const center = centerOf(place.frame)
+      context.translate(center.x, center.y)
+      context.rotate((place.angle * Math.PI) / 180)
+      context.translate(-center.x, -center.y)
+      drawPaper(context, place)
+    }
     if (radius > 0) {
       context.beginPath()
       context.roundRect(left, top, right - left, bottom - top, radius)

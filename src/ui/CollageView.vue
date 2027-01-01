@@ -1,7 +1,14 @@
 <template>
   <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
     <rect :width="size.width" :height="size.height" :fill="collage.style.color" />
-    <template v-for="({ rect, radius, photo, viewBox }, index) in slots" :key="index">
+    <g v-for="{ slot, rect, place, viewBox, photo } in polaroids" :key="slot" :transform="turned(place)">
+      <PolaroidPaper :frame="place.frame" />
+      <svg v-if="photo && url(photo.id)" v-bind="rect" :viewBox preserveAspectRatio="none">
+        <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
+      </svg>
+      <rect v-else v-bind="rect" class="empty" />
+    </g>
+    <template v-for="{ slot: index, rect, radius, photo, viewBox } in tiles" :key="index">
       <clipPath v-if="radius > 0" :id="`${id}-${index}`">
         <rect v-bind="rect" :rx="radius" />
       </clipPath>
@@ -18,8 +25,10 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { canvasSize, type Rect } from '../model/canvas'
-import { type Collage, collageRects, cornerRadius } from '../model/collage'
+import { type Collage, collagePlaces, cornerRadius, drawOrder } from '../model/collage'
 import { visibleRect } from '../model/placement'
+import { centerOf, type Place } from '../model/polaroids'
+import PolaroidPaper from './PolaroidPaper.vue'
 
 const { collage, url } = defineProps<{
   collage: Collage
@@ -29,6 +38,7 @@ const { collage, url } = defineProps<{
 
 const id = useId()
 const size = computed(() => canvasSize(collage.shape))
+const isFree = computed(() => collage.arrangement.direction === 'free')
 
 /**
  * Photos without space between them often meet inside one pixel of the screen. The background would
@@ -37,7 +47,7 @@ const size = computed(() => canvasSize(collage.shape))
 function overlap(rect: Rect): Rect {
   const { width, height } = size.value
   const { gap, edge } = collage.style
-  if (gap > 0) return rect
+  if (gap > 0 || isFree.value) return rect
   const shortSide = Math.min(width, height)
   const extra = shortSide * 0.004
   const isLast = (end: number, side: number) => end > side - edge * shortSide - 1
@@ -48,11 +58,14 @@ function overlap(rect: Rect): Rect {
   }
 }
 
-const slots = computed(() =>
-  collageRects(collage).map((rect, index) => {
-    const photo = collage.slots[index] ?? null
+const slots = computed(() => {
+  const places = collagePlaces(collage)
+  return drawOrder(collage).map((slot) => {
+    const place = places[slot]!
+    const rect = place.photo
+    const photo = collage.slots[slot] ?? null
     const radius = cornerRadius(collage, rect)
-    if (!photo) return { rect, radius, photo: null, viewBox: '' }
+    if (!photo) return { slot, place, rect, radius, photo: null, viewBox: '' }
     const visible = visibleRect(photo, rect)
     const viewBox = [
       visible.x * photo.width,
@@ -60,9 +73,16 @@ const slots = computed(() =>
       visible.width * photo.width,
       visible.height * photo.height,
     ].join(' ')
-    return { rect: overlap(rect), radius, photo, viewBox }
-  }),
-)
+    return { slot, place, rect: overlap(rect), radius, photo, viewBox }
+  })
+})
+const polaroids = computed(() => (isFree.value ? slots.value : []))
+const tiles = computed(() => (isFree.value ? [] : slots.value))
+
+function turned({ frame, angle }: Place): string {
+  const { x, y } = centerOf(frame)
+  return `rotate(${angle} ${x} ${y})`
+}
 </script>
 
 <style scoped>

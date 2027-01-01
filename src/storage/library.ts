@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { i18n } from '../locales/i18n'
-import { completeCollage } from '../model/collage'
 import { useAppStore } from '../ui/app'
 import {
   deleteCollage,
@@ -22,10 +21,7 @@ export const useLibraryStore = defineStore('library', () => {
 
   async function load() {
     try {
-      collages.value = (await loadCollages()).map((stored) => ({
-        ...stored,
-        collage: completeCollage(stored.collage),
-      }))
+      collages.value = await loadCollages()
     } catch {
       collages.value = []
       app.tell(t('messages.notLoaded'))

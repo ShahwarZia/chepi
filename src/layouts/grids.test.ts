@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { canvasSize, type Rect, SHAPE_IDS } from '../model/canvas'
 import { slotRects } from '../model/grid'
-import { GRIDS, layoutsFor } from './grids'
+import { GRIDS } from './grids'
 
 const SPACING = { gap: 0.02, edge: 0.02 }
 
@@ -31,11 +31,11 @@ describe.each(SHAPE_IDS)('shape %s', (shape) => {
   const space = 0.02 * Math.min(canvas.width, canvas.height)
 
   test.each(Object.entries(SPEC))('%s photos: every grid matches the specification', (photos, expected) => {
-    const layouts = layoutsFor(Number(photos))
+    const layouts = GRIDS.filter((grid) => grid.photos === Number(photos))
     expect(layouts).toHaveLength(expected.length)
 
     expected.forEach(([direction, counts, sizes = counts.map(() => 1)], index) => {
-      const rects = slotRects(layouts[index]!.grid, SPACING, canvas)
+      const rects = slotRects(layouts[index]!.arrangement, SPACING, canvas)
       expect(rects).toHaveLength(Number(photos))
 
       const inRows = direction === 'rows'
@@ -63,8 +63,8 @@ describe.each(SHAPE_IDS)('shape %s', (shape) => {
   })
 
   test('no two photos overlap', () => {
-    for (const { grid } of GRIDS) {
-      const rects = slotRects(grid, SPACING, canvas)
+    for (const { arrangement } of GRIDS) {
+      const rects = slotRects(arrangement, SPACING, canvas)
       rects.forEach((rect, index) => {
         for (const other of rects.slice(index + 1)) expect(overlaps(rect, other)).toBe(false)
       })

@@ -36,7 +36,7 @@
       @change="editor.endGesture"
     />
   </div>
-  <div class="parts" role="group" :aria-label="t('editor.style')">
+  <div v-if="!isFree" class="parts" role="group" :aria-label="t('editor.style')">
     <button v-for="(name, id) in PARTS" :key="id" class="chip" :aria-pressed="id === part" @click="part = id">
       {{ t(name) }}
     </button>
@@ -61,7 +61,9 @@ const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()
 const editor = useEditorStore()
 
-const part = ref<keyof typeof PARTS>('gap')
+const isFree = computed(() => collage.arrangement.direction === 'free')
+// Polaroids have no lines, so only the colour behind them can be changed.
+const part = ref<keyof typeof PARTS>(isFree.value ? 'color' : 'gap')
 const isOwnColor = computed(() => COLORS.every(({ value }) => value !== collage.style.color))
 
 // Some phones report the end of the colour picker late or never.

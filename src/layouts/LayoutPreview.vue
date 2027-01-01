@@ -1,22 +1,32 @@
 <template>
   <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
-    <rect :width="size.width" :height="size.height" class="paper" />
-    <rect v-for="(rect, index) in rects" :key="index" v-bind="rect" class="photo" />
+    <rect :width="size.width" :height="size.height" :class="isFree ? 'table' : 'paper'" />
+    <g
+      v-for="({ frame, photo, angle }, index) in places"
+      :key="index"
+      :transform="`rotate(${angle} ${centerOf(frame).x} ${centerOf(frame).y})`"
+    >
+      <PolaroidPaper v-if="isFree" :frame />
+      <rect v-bind="photo" class="photo" />
+    </g>
   </svg>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { canvasSize, type Shape } from '../model/canvas'
-import { type Grid, slotRects } from '../model/grid'
+import { arrange, type Arrangement } from '../model/collage'
+import { centerOf } from '../model/polaroids'
+import PolaroidPaper from '../ui/PolaroidPaper.vue'
 
-const { grid, shape } = defineProps<{ grid: Grid; shape: Shape }>()
+const { arrangement, shape } = defineProps<{ arrangement: Arrangement; shape: Shape }>()
 
 // Wider lines than in a collage, otherwise they are hard to see at this size.
 const SPACING = { gap: 0.05, edge: 0.05 }
 
 const size = computed(() => canvasSize(shape))
-const rects = computed(() => slotRects(grid, SPACING, size.value))
+const places = computed(() => arrange(arrangement, SPACING, size.value))
+const isFree = computed(() => arrangement.direction === 'free')
 </script>
 
 <style scoped>
@@ -26,6 +36,11 @@ svg {
 
 .paper {
   fill: var(--paper);
+}
+
+/* White frames need something darker behind them. */
+.table {
+  fill: var(--grey-1);
 }
 
 .photo {

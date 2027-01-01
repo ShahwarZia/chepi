@@ -14,7 +14,7 @@
         :aria-label="t('layouts.option', { number: index + 1 })"
         @click="editor.chooseFirstLayout(layout)"
       >
-        <LayoutPreview :grid="layout.grid" :shape="DEFAULT_SHAPE" />
+        <LayoutPreview :arrangement="layout.arrangement" :shape="DEFAULT_SHAPE" />
       </button>
     </section>
     <p v-if="editor.progress" class="progress" role="status">{{ t('editor.opening', editor.progress) }}</p>

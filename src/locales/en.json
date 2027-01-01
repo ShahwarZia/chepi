@@ -53,7 +53,8 @@
     "saveAnyway": "Save anyway",
     "goBack": "Go back",
     "style": "Style",
-    "hintLines": "Drag a line to change the sizes."
+    "hintLines": "Drag a line to change the sizes.",
+    "hintPolaroids": "Drag to move. Two fingers resize and turn."
   },
   "style": {
     "space": "Space",

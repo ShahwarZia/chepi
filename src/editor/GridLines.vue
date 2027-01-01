@@ -27,12 +27,14 @@ function place({ upright, position, start, length }: Segment) {
   return upright ? { left: at, top: from, height: reach } : { top: at, left: from, width: reach }
 }
 
-const handles = computed(() =>
-  gridLines(collage.grid, collage.style, size.value).map(({ segment }) => ({
+const handles = computed(() => {
+  const { arrangement, style } = collage
+  if (arrangement.direction === 'free') return []
+  return gridLines(arrangement, style, size.value).map(({ segment }) => ({
     upright: segment.upright,
     style: place(segment),
-  })),
-)
+  }))
+})
 const guide = computed(() => editor.guide && { upright: editor.guide.upright, style: place(editor.guide) })
 </script>
 
