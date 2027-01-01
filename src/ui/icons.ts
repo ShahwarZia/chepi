@@ -10,6 +10,7 @@ export const ICONS = {
   turn: '<path d="M5 12a7 7 0 1 0 2.5-5.4L5 9"/><path d="M5 4v5h5"/>',
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   remove: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
 } as const

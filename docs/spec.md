@@ -115,15 +115,15 @@ A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves
 ### 3.6 Frames mode, Polaroids
 
 - One finger moves. Two fingers or the corner handle resize and rotate.
-- Tapping selects a Polaroid and brings it to the front. Two fingers then work anywhere on the canvas.
+- Tapping selects a Polaroid and brings it to the front. Two fingers then work anywhere on the canvas. It grows and turns around its own centre.
 - It clicks to straight within 4 degrees.
 - It may hang over the edge, and that part is cut off when saving. Its centre stays on the canvas.
 
 ### 3.7 Stickers mode
 
-- **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo.
+- **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo. An iPhone draws them correctly in the saved picture.
 - **Amount:** 100, in the groups Party, Love, Nature, Food and Decoration. The list is in `src/stickers/library.ts`.
-- **Own stickers:** PNGs with a transparent background.
+- **Own stickers:** PNGs with a transparent background, stored as PNGs of at most 2000 px on the long side. A picture without transparency gives a message.
 - **Cut-outs:** copied in the Photos app, then added with a **Paste** button. Backup: choose a saved cut-out.
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button.
 

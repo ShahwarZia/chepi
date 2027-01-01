@@ -19,15 +19,24 @@
       </g>
       <rect v-else v-bind="rect" :rx="radius" class="empty" />
     </template>
+    <image
+      v-for="{ id: stickerId, href, place } in stickers"
+      :key="stickerId"
+      v-bind="place.frame"
+      :href
+      :transform="turned(place)"
+      preserveAspectRatio="none"
+    />
   </svg>
 </template>
 
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { canvasSize, type Rect } from '../model/canvas'
-import { type Collage, collagePlaces, cornerRadius, drawOrder } from '../model/collage'
+import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
 import { visibleRect } from '../model/placement'
 import { centerOf, type Place } from '../model/polaroids'
+import { stickerUrl } from '../stickers/library'
 import PolaroidPaper from './PolaroidPaper.vue'
 
 const { collage, url } = defineProps<{
@@ -78,6 +87,15 @@ const slots = computed(() => {
 })
 const polaroids = computed(() => (isFree.value ? slots.value : []))
 const tiles = computed(() => (isFree.value ? [] : slots.value))
+
+const stickers = computed(() => {
+  const places = stickerPlaces(collage)
+  return collage.stickers.map(({ id, picture }, index) => ({
+    id,
+    place: places[index]!,
+    href: picture.kind === 'own' ? url(picture.id) : stickerUrl(picture.name),
+  }))
+})
 
 function turned({ frame, angle }: Place): string {
   const { x, y } = centerOf(frame)

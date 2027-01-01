@@ -13,8 +13,6 @@ const escapedBase = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export default defineConfig({
   base,
-  // A temporary page for testing the stickers on an iPhone. It is never part of the real app.
-  build: { rolldownOptions: { input: isPreview ? ['index.html', 'sticker-test/index.html'] : 'index.html' } },
   plugins: [
     vue(),
     VitePWA({
@@ -41,10 +39,9 @@ export default defineConfig({
       workbox: {
         cacheId: `chepi:${base}`,
         globPatterns: ['**/*.{html,js,css,woff2,svg,png}'],
-        globIgnores: ['sticker-test/**'],
         navigateFallback: `${base}index.html`,
         // The real app and the preview share one web address. Each leaves the other alone.
-        navigateFallbackDenylist: [new RegExp(`^${escapedBase}(preview|sticker-test)/`)],
+        navigateFallbackDenylist: [new RegExp(`^${escapedBase}preview/`)],
         // Workbox finds old caches by looking for the scope inside the cache name. The scope of
         // the real app is also part of the preview's cache name, so it would delete that cache.
         cleanupOutdatedCaches: false,

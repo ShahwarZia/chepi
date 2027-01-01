@@ -1,0 +1,104 @@
+import { expect, test } from 'vitest'
+import { STICKERS, stickerUrl } from '../stickers/library'
+import { canvasSize, SHAPE_IDS } from './canvas'
+import {
+  addStickerTo,
+  bringStickerToFront,
+  type Collage,
+  completeCollage,
+  createCollage,
+  isEmpty,
+  moveStickerIn,
+  pictureIds,
+  removeSticker,
+  setLayout,
+  setShape,
+  stickerAt,
+  stickerPlaces,
+} from './collage'
+import { STICKER_LIMITS, type StickerPicture } from './stickers'
+
+const random = (min: number, max: number) => min + Math.random() * (max - min)
+const GRID = { direction: 'rows' as const, bands: [{ size: 1, cells: [1] }] }
+const empty = createCollage('single', GRID)
+const heart: StickerPicture = { kind: 'library', name: 'red-heart' }
+const cutOut: StickerPicture = { kind: 'own', id: 'photo-1', width: 1000, height: 500 }
+const middle = { x: 1200, y: 1500 }
+const still = { from: middle, to: middle, scale: 1, angle: null }
+const order = (collage: Collage) => collage.stickers.map(({ id }) => id)
+const two = addStickerTo(addStickerTo(empty, 'a', heart), 'b', cutOut)
+
+test('there are 100 stickers in five groups, each one only once and with a file', () => {
+  const names = Object.values(STICKERS).flat()
+  expect(Object.values(STICKERS).map((group) => group.length)).toEqual([20, 20, 20, 20, 20])
+  expect(new Set(names).size).toBe(100)
+  for (const name of names) expect(stickerUrl(name)).toContain(name)
+})
+
+test('a new sticker lies in the middle, the next one a little beside it', () => {
+  const [a, b] = stickerPlaces(two)
+  expect(a!.frame).toEqual({ x: 936, y: 1236, width: 528, height: 528 })
+  // A cut-out keeps its proportions.
+  expect(b!.frame.width / b!.frame.height).toBeCloseTo(2, 9)
+  expect(two.stickers[1]!.centerX).toBeCloseTo(0.55, 9)
+})
+
+test('a sticker never gets lost outside the canvas, whatever the fingers do', () => {
+  for (let round = 0; round < 200; round++) {
+    let current = setShape(two, SHAPE_IDS[round % SHAPE_IDS.length]!)
+    for (let step = 0; step < 20; step++) {
+      const point = () => ({ x: random(-4000, 7000), y: random(-4000, 7000) })
+      const angle = Math.random() < 0.3 ? null : random(-180, 180)
+      const id = Math.random() < 0.5 ? 'a' : 'b'
+      current = moveStickerIn(current, id, { from: point(), to: point(), scale: random(0, 6), angle })
+      expect(current.stickers).toHaveLength(2)
+      for (const { centerX, centerY, size } of current.stickers) {
+        expect(Math.min(centerX, centerY)).toBeGreaterThanOrEqual(0)
+        expect(Math.max(centerX, centerY)).toBeLessThanOrEqual(1)
+        expect(size).toBeGreaterThanOrEqual(STICKER_LIMITS.min)
+        expect(size).toBeLessThanOrEqual(STICKER_LIMITS.max)
+      }
+    }
+  }
+})
+
+test('tapping or moving brings a covered sticker to the front', () => {
+  const front = bringStickerToFront(two, 'a')
+  expect(order(front)).toEqual(['b', 'a'])
+  // It is already in front, so there is nothing to undo.
+  expect(bringStickerToFront(front, 'a')).toBe(front)
+  const moved = moveStickerIn(two, 'a', { ...still, to: { x: 1300, y: 1500 } })
+  expect(order(moved)).toEqual(['b', 'a'])
+  expect(moved.stickers[1]!.picture).toBe(heart)
+  expect(moveStickerIn(two, 'nothing', still)).toBe(two)
+})
+
+test('the topmost sticker is found, and a small one can be touched beside it', () => {
+  expect(stickerAt(two, { x: 1300, y: 1600 }, 0)).toBe('b')
+  expect(stickerAt(two, { x: 960, y: 1260 }, 0)).toBe('a')
+  expect(stickerAt(two, { x: 20, y: 20 }, 0)).toBe(null)
+  const small = moveStickerIn(addStickerTo(empty, 'a', heart), 'a', { ...still, scale: 0.01 })
+  const canvas = canvasSize('4:5')
+  const beside = { x: canvas.width / 2 + 140, y: canvas.height / 2 }
+  expect(stickerAt(small, beside, 0)).toBe(null)
+  expect(stickerAt(small, beside, 157)).toBe('a')
+})
+
+test('stickers stay when the layout or the shape changes, and can be removed', () => {
+  const changed = setShape(setLayout(two, 'other', { ...GRID, direction: 'columns' }), '1:1')
+  expect(changed.stickers).toBe(two.stickers)
+  expect(order(removeSticker(two, 'a'))).toEqual(['b'])
+  expect(removeSticker(two, 'nothing')).toBe(two)
+})
+
+test('a collage with only a sticker is worth keeping', () => {
+  expect(isEmpty(empty)).toBe(true)
+  expect(isEmpty(two)).toBe(false)
+})
+
+test('the pictures of cut-outs are kept, and older collages have no stickers', () => {
+  expect(pictureIds(two)).toEqual(['photo-1'])
+  const { stickers: _, ...old } = two
+  expect(pictureIds(old)).toEqual([])
+  expect(completeCollage(old).stickers).toEqual([])
+})

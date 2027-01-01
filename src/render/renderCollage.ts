@@ -1,9 +1,19 @@
 import { canvasSize } from '../model/canvas'
-import { type Collage, collagePlaces, cornerRadius, drawOrder } from '../model/collage'
+import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
 import { visibleRect } from '../model/placement'
+import { toBlob } from '../photos/PictureUrls'
+import { stickerUrl } from '../stickers/library'
 import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
+import type { StickerPicture } from '../model/stickers'
 
 const QUALITY = 0.92
+
+function turnCanvas(context: OffscreenCanvasRenderingContext2D, { frame, angle }: Place) {
+  const center = centerOf(frame)
+  context.translate(center.x, center.y)
+  context.rotate((angle * Math.PI) / 180)
+  context.translate(-center.x, -center.y)
+}
 
 function drawPaper(context: OffscreenCanvasRenderingContext2D, { frame, angle }: Place) {
   const { offset, blur, color, opacity } = POLAROID.shadow
@@ -16,6 +26,22 @@ function drawPaper(context: OffscreenCanvasRenderingContext2D, { frame, angle }:
   context.shadowOffsetY = y
   context.fillRect(frame.x, frame.y, frame.width, frame.height)
   context.shadowColor = 'transparent'
+}
+
+async function openSticker(
+  picture: StickerPicture,
+  loadPhoto: (photoId: string) => Promise<ArrayBuffer | undefined>,
+): Promise<CanvasImageSource> {
+  if (picture.kind === 'own') {
+    const png = await loadPhoto(picture.id)
+    if (!png) throw new Error('A sticker is missing')
+    return createImageBitmap(toBlob(png))
+  }
+  // Browsers open an SVG only through an image element.
+  const image = new Image()
+  image.src = stickerUrl(picture.name)
+  await image.decode()
+  return image
 }
 
 /** Draws the collage in full size. The screen uses the same data, so both look the same. */
@@ -42,7 +68,7 @@ export async function renderCollage(
     const jpeg = await loadPhoto(photo.id)
     // Better no picture than one with a hole in it.
     if (!jpeg) throw new Error('A photo is missing')
-    const bitmap = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }))
+    const bitmap = await createImageBitmap(toBlob(jpeg))
     const visible = visibleRect(photo, rect)
     // Whole pixels, so that the edges between photo and line are sharp.
     const left = Math.round(rect.x)
@@ -52,10 +78,7 @@ export async function renderCollage(
     const radius = cornerRadius(collage, rect)
     context.save()
     if (collage.arrangement.direction === 'free') {
-      const center = centerOf(place.frame)
-      context.translate(center.x, center.y)
-      context.rotate((place.angle * Math.PI) / 180)
-      context.translate(-center.x, -center.y)
+      turnCanvas(context, place)
       drawPaper(context, place)
     }
     if (radius > 0) {
@@ -76,6 +99,18 @@ export async function renderCollage(
     )
     context.restore()
     bitmap.close()
+  }
+
+  const stickers = stickerPlaces(collage)
+  for (const [index, { picture }] of collage.stickers.entries()) {
+    const place = stickers[index]!
+    const { x, y, width, height } = place.frame
+    const image = await openSticker(picture, loadPhoto)
+    context.save()
+    turnCanvas(context, place)
+    context.drawImage(image, x, y, width, height)
+    context.restore()
+    if (image instanceof ImageBitmap) image.close()
   }
   return canvas.convertToBlob({ type: 'image/jpeg', quality: QUALITY })
 }

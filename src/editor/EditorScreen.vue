@@ -22,10 +22,14 @@
       <button :aria-pressed="editor.mode === 'frames'" @click="editor.setMode('frames')">
         {{ t('editor.frames') }}
       </button>
+      <button :aria-pressed="editor.mode === 'stickers'" @click="editor.setMode('stickers')">
+        {{ t('editor.stickers') }}
+      </button>
     </div>
     <section class="panel">
       <PicturesTools v-if="editor.mode === 'pictures'" />
-      <FramesTools v-else :collage="editor.collage" />
+      <FramesTools v-else-if="editor.mode === 'frames'" :collage="editor.collage" />
+      <StickersTools v-else />
     </section>
     <BottomSheet
       v-if="askingAboutEmpty"
@@ -57,6 +61,7 @@ import CollageStage from './CollageStage.vue'
 import { useEditorStore } from './editor'
 import FramesTools from './FramesTools.vue'
 import PicturesTools from './PicturesTools.vue'
+import StickersTools from './StickersTools.vue'
 
 const { t } = useI18n()
 const app = useAppStore()

@@ -1,0 +1,198 @@
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { middleOf, touch } from './gestures.js'
+import { launch, newPage, newPhone, ORIGIN, REAL } from './phone.js'
+import { pick, samplePhotos } from './samples.js'
+
+let browser
+let photos
+beforeAll(async () => {
+  browser = await launch()
+  photos = await samplePhotos(browser, 2)
+})
+afterAll(() => browser.close())
+
+async function openStickers() {
+  const phone = await newPhone(browser)
+  const { page } = phone
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  await page.goto(REAL)
+  await pick(page, button('Pick photos'), photos)
+  await button('Layout 1').tap()
+  await button('Save').waitFor()
+  await button('Stickers').tap()
+  const canvas = await page.locator('.stage svg').first().boundingBox()
+  return { ...phone, button, canvas, stickers: () => stickersOf(page) }
+}
+
+/** All stickers from the back to the front: centre and width in pixels, angle in degrees. */
+function stickersOf(page) {
+  return page.evaluate(() => {
+    const svg = document.querySelector('.stage svg')
+    const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+    return [...svg.querySelectorAll(':scope > image')].map((image) => {
+      const [angle, x, y] = image.getAttribute('transform').match(/-?[\d.]+(e-?\d+)?/g).map(Number)
+      const [width, height] = ['width', 'height'].map((side) => image.getAttribute(side) * scale)
+      return { angle, x: x * scale, y: y * scale, width, height, href: image.getAttribute('href') }
+    })
+  })
+}
+
+/** A red circle as a PNG, or without transparency as a JPEG */
+async function picture(page, type) {
+  const base64 = await page.evaluate(async (type) => {
+    const canvas = new OffscreenCanvas(600, 300)
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#ff0000'
+    context.ellipse(300, 150, 290, 140, 0, 0, 7)
+    context.fill()
+    const blob = await canvas.convertToBlob({ type })
+    return new Uint8Array(await blob.arrayBuffer()).toBase64()
+  }, type)
+  return { name: 'picture', mimeType: type, buffer: Buffer.from(base64, 'base64') }
+}
+
+test('add, move, resize, delete and undo', async () => {
+  const { context, page, cdp, button, canvas, stickers } = await openStickers()
+  await button('Balloon').tap()
+  const [start] = await stickers()
+  expect(start.width).toBeCloseTo(canvas.width * 0.22, 0)
+  expect(start.href).toContain('balloon')
+
+  const at = ({ x, y }) => [canvas.x + x, canvas.y + y]
+  const [x, y] = at(start)
+  await touch(page, cdp, [[[x, y], [x - 80, y - 90]]], { steps: 30, hold: 200 })
+  const [moved] = await stickers()
+  expect(Math.abs(moved.x - start.x + 80)).toBeLessThan(8)
+  expect(moved.width).toBe(start.width)
+
+  // Two fingers, far away from the selected sticker
+  const [fx, fy] = [canvas.x + canvas.width / 2, canvas.y + canvas.height - 60]
+  await touch(page, cdp, [[[fx - 20, fy], [fx - 40, fy]], [[fx + 20, fy], [fx + 40, fy]]], { hold: 200 })
+  const [larger] = await stickers()
+  expect(larger.width / moved.width).toBeGreaterThan(1.5)
+  expect(Math.hypot(larger.x - moved.x, larger.y - moved.y)).toBeLessThan(2)
+
+  // The corner handle
+  const [hx, hy] = await middleOf(page.locator('.turn'))
+  const [cx, cy] = at(larger)
+  await touch(page, cdp, [[[hx, hy], [cx + (hx - cx) * 0.6, cy + (hy - cy) * 0.6]]], { hold: 200 })
+  const [smaller] = await stickers()
+  expect(smaller.width / larger.width).toBeCloseTo(0.6, 1)
+
+  await button('Delete sticker').tap()
+  expect(await stickers()).toEqual([])
+  expect(await page.locator('.selection').count()).toBe(0)
+  await button('Undo').tap()
+  expect(await stickers()).toEqual([smaller])
+  for (let step = 0; step < 4; step++) await button('Undo').tap()
+  expect(await stickers()).toEqual([])
+  expect(await button('Undo').isDisabled()).toBe(true)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
+test('each mode only moves its own things, and a tap brings a sticker to the front', async () => {
+  const { context, page, cdp, button, canvas, stickers } = await openStickers()
+  await button('Balloon').tap()
+  await button('Love').tap()
+  await button('Red heart').tap()
+  const middle = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2]
+  // Beside the heart, still on the balloon
+  await page.touchscreen.tap(middle[0] - 25, middle[1] - 25)
+  await expect.poll(async () => (await stickers()).at(-1).href).toContain('balloon')
+  const before = await stickers()
+
+  const photo = () => page.locator('.stage svg svg').first().getAttribute('viewBox')
+  const photoBefore = await photo()
+  // Away from the stickers, nothing moves and nothing is selected any more.
+  const corner = [canvas.x + 40, canvas.y + 40]
+  await touch(page, cdp, [[corner, [corner[0] + 60, corner[1]]]], { hold: 200 })
+  expect(await photo()).toBe(photoBefore)
+  await page.touchscreen.tap(...corner)
+  await expect.poll(() => page.locator('.selection').count()).toBe(0)
+
+  // In Pictures mode, a finger on a sticker moves the photo below.
+  await button('Pictures').tap()
+  const from = [middle[0] - 20, middle[1]]
+  await touch(page, cdp, [[from, [from[0] - 40, from[1]]]], { hold: 200 })
+  expect(await photo()).not.toBe(photoBefore)
+  expect(await stickers()).toEqual(before)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
+test('cut-outs: pasted or chosen, transparent, and still there later', async () => {
+  const { context, page, button, stickers } = await openStickers()
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN })
+  await page.evaluate(() => navigator.clipboard.writeText('only text'))
+  await button('Paste cut-out').tap()
+  await page.getByText('There is no cut-out to paste.').waitFor()
+  await button('OK').tap()
+
+  const png = await picture(page, 'image/png')
+  await page.evaluate(async (base64) => {
+    const blob = new Blob([Uint8Array.fromBase64(base64)], { type: 'image/png' })
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+  }, png.buffer.toString('base64'))
+  await button('Paste cut-out').tap()
+  await expect.poll(async () => (await stickers()).length).toBe(1)
+  await pick(page, button('From my photos'), [png])
+  await expect.poll(async () => (await stickers()).length).toBe(2)
+  const [pasted] = await stickers()
+  expect(pasted.width / pasted.height).toBeCloseTo(2, 1)
+
+  await pick(page, button('From my photos'), [await picture(page, 'image/jpeg')])
+  await page.getByText('This picture has no transparent background.').waitFor()
+  await button('OK').tap()
+  expect((await stickers()).length).toBe(2)
+
+  // Closed and cleaned up, then opened again
+  await button('Back to my collages').tap()
+  await button('Today, 2 photos').waitFor()
+  await page.waitForTimeout(500)
+  await page.close()
+  const { page: again } = await newPage(context)
+  const named = (name) => again.getByRole('button', { name, exact: true })
+  await again.goto(REAL)
+  await named('Today, 2 photos').tap()
+  await expect.poll(async () => (await stickersOf(again)).filter(({ href }) => href).length).toBe(2)
+
+  // The corner of the cut-out is transparent, its middle is red. Both are true in the saved picture.
+  const [, top] = await stickersOf(again)
+  const width = await again.locator('.stage svg').first().evaluate((svg) => svg.getBoundingClientRect().width)
+  await named('Save').tap()
+  const saved = again.getByAltText('The finished collage')
+  await saved.waitFor()
+  // Checked here, because Chrome warns about the way this test reads the pixels below.
+  expect(again.problems).toEqual([])
+  const colors = await saved.evaluate(async (image, points) => {
+    await image.decode()
+    const context = new OffscreenCanvas(image.naturalWidth, image.naturalHeight).getContext('2d')
+    context.drawImage(image, 0, 0)
+    return points.map(([x, y]) => [
+      ...context.getImageData(Math.round(x * image.naturalWidth), Math.round(y * image.naturalWidth), 1, 1).data,
+    ])
+  }, [
+    [top.x / width, top.y / width],
+    [(top.x + top.width / 2 - 3) / width, (top.y + top.height / 2 - 3) / width],
+  ])
+  expect(colors[0][0]).toBeGreaterThan(240)
+  expect(colors[0][1]).toBeLessThan(20)
+  const isRed = ([red, green]) => red > 200 && green < 60
+  const isBlack = ([red, green, blue]) => red + green + blue < 30
+  expect(isRed(colors[1]) || isBlack(colors[1])).toBe(false)
+  await context.close()
+})
+
+test('stickers work without internet', async () => {
+  const { context, page, button, stickers } = await openStickers()
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await context.setOffline(true)
+  await button('Food').tap()
+  await button('Cupcake').tap()
+  expect((await stickers())[0].href).toContain('cupcake')
+  await button('Save').tap()
+  await page.getByAltText('The finished collage').waitFor()
+  expect(page.problems).toEqual([])
+  await context.close()
+})

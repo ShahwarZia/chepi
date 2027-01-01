@@ -164,6 +164,37 @@ test.each([
   await context.close()
 })
 
+test('the saved picture matches the screen: stickers of every group', async () => {
+  const { context, page, cdp, button } = await openCollage(4, { scale: 2 })
+  const empty = await onScreen(page)
+  await button('Stickers').tap()
+  const [x, y, width, height] = empty.box.map((side) => side / 2)
+  const corners = [[0.2, 0.2], [0.8, 0.25], [0.2, 0.8], [0.9, 0.95]]
+  const names = [['Party', 'Crown'], ['Love', 'Red heart'], ['Nature', 'Butterfly'], ['Food', 'Cupcake']]
+  for (const [index, [group, name]] of names.entries()) {
+    await button(group).tap()
+    await button(name).tap()
+    const from = [x + width / 2, y + height / 2]
+    const to = [x + width * corners[index][0], y + height * corners[index][1]]
+    await touch(page, cdp, [[from, to]], { hold: 200 })
+  }
+  await button('Decoration').tap()
+  await button('Ribbon').tap()
+  const [cx, cy] = [x + width / 2, y + height / 2]
+  await touch(page, cdp, [[[cx - 20, cy], [cx - 50, cy - 30]], [[cx + 20, cy], [cx + 50, cy + 30]]], { hold: 200 })
+  await button('Pictures').tap()
+  const screen = await onScreen(page)
+  await button('Save').tap()
+  const saved = await savedPicture(page)
+  const same = await difference(page, screen, saved)
+  const without = await difference(page, empty, saved)
+  console.log(`Stickers: ${same.toFixed(2)}, without them: ${without.toFixed(2)}`)
+  expect(same).toBeLessThan(2)
+  expect(without).toBeGreaterThan(same * 2)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
 test('a collage is complete after closing and opening the app', async () => {
   const { context, page, cdp, button } = await openCollage(5)
   await button('Frames').tap()

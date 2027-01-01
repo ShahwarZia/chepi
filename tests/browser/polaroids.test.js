@@ -80,6 +80,7 @@ test('two fingers work anywhere for the selected Polaroid, and it clicks to stra
   await touch(page, cdp, [[[x - 20, y], [x - 30, y]], [[x + 20, y], [x + 30, y]]], { steps: 20 })
   let now = (await polaroids()).find(({ photo }) => photo === before[0].photo)
   expect(now.width / before[0].width).toBeGreaterThan(1.3)
+  expect(Math.hypot(now.x - before[0].x, now.y - before[0].y)).toBeLessThan(2)
   expect((await polaroids()).find(({ photo }) => photo === before[3].photo)).toEqual(before[3])
   await button('Undo').tap()
 

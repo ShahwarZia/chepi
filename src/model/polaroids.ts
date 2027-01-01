@@ -19,9 +19,10 @@ export const POLAROID = {
   shadow: { offset: 2 / 70, blur: 3 / 70, color: '#000000', opacity: 0.22 },
 } as const
 
+export type Limits = { min: number; max: number }
+
 /** As small as the smallest slot of a grid, and large enough to fill the canvas with one photo. */
-export const MIN_SIZE = 0.15
-export const MAX_SIZE = 2
+export const POLAROID_LIMITS: Limits = { min: 0.15, max: 2 }
 const STRAIGHT = 4
 
 /** What the fingers did. `angle` is null if they cannot turn anything, as with one finger. */
@@ -74,24 +75,34 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /** Moves, resizes and turns a frame with the fingers. Its centre always stays on the canvas. */
-export function moveFrame(frame: Frame, canvas: Size, { from, to, scale, angle }: FrameGesture): Frame {
-  const size = clamp(frame.size * scale, MIN_SIZE, MAX_SIZE)
+export function moveFrame<T extends Frame>(
+  frame: T,
+  canvas: Size,
+  { from, to, scale, angle }: FrameGesture,
+  { min, max }: Limits,
+): T {
+  const size = clamp(frame.size * scale, min, max)
   const newAngle = angle === null ? frame.angle : clickToStraight(frame.angle + angle)
-  // The point below the fingers stays below them, also if the size or the angle was limited.
-  const old = { x: frame.centerX * canvas.width, y: frame.centerY * canvas.height }
-  const turned = turn(old, from, newAngle - frame.angle)
+  // Around its own centre, not around the fingers: they can be far away, and it would fly off.
   const center = {
-    x: to.x + ((turned.x - from.x) * size) / frame.size,
-    y: to.y + ((turned.y - from.y) * size) / frame.size,
+    x: frame.centerX * canvas.width + to.x - from.x,
+    y: frame.centerY * canvas.height + to.y - from.y,
   }
-  const moved = {
+  const moved: Frame = {
     centerX: clamp(center.x / canvas.width, 0, 1),
     centerY: clamp(center.y / canvas.height, 0, 1),
     size,
     angle: newAngle,
   }
   const same = (Object.keys(moved) as (keyof Frame)[]).every((key) => Math.abs(moved[key] - frame[key]) < 1e-9)
-  return same ? frame : moved
+  return same ? frame : { ...frame, ...moved }
+}
+
+/** Whether two frames could cover each other. Compares circles around them, which is close enough. */
+export function mayTouch({ frame: a }: Place, { frame: b }: Place): boolean {
+  const [one, other] = [centerOf(a), centerOf(b)]
+  const radii = (Math.hypot(a.width, a.height) + Math.hypot(b.width, b.height)) / 2
+  return Math.hypot(one.x - other.x, one.y - other.y) < radii
 }
 
 /** Nothing changes if no other frame lies above it: a tap would then be an invisible undo step. */
@@ -99,15 +110,8 @@ export function bringToFront(polaroids: Polaroids, index: number, canvas: Size):
   const { frames, order } = polaroids
   const frame = frames[index]
   if (!frame) return polaroids
-  const circle = ({ centerX, centerY, size }: Frame) => ({
-    x: centerX * canvas.width,
-    y: centerY * canvas.height,
-    radius: (size * Math.min(canvas.width, canvas.height) * Math.hypot(1, POLAROID.height)) / 2,
-  })
-  const own = circle(frame)
-  const isCovered = order.slice(order.indexOf(index) + 1).some((above) => {
-    const other = circle(frames[above]!)
-    return Math.hypot(own.x - other.x, own.y - other.y) < own.radius + other.radius
-  })
+  const place = framePlace(frame, canvas)
+  const above = order.slice(order.indexOf(index) + 1)
+  const isCovered = above.some((other) => mayTouch(place, framePlace(frames[other]!, canvas)))
   return isCovered ? { ...polaroids, order: [...order.filter((other) => other !== index), index] } : polaroids
 }

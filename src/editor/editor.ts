@@ -5,17 +5,22 @@ import { i18n } from '../locales/i18n'
 import type { Shape } from '../model/canvas'
 import {
   addPhoto,
+  addStickerTo,
   bringSlotToFront,
+  bringStickerToFront,
   type Collage,
   type CollageStyle,
   createCollage,
+  isEmpty,
   MAX_PHOTOS,
   moveCollageLine,
   movePhotoInSlot,
   movePolaroid as movePolaroidInCollage,
-  photosOf,
+  moveStickerIn,
+  pictureIds,
   placeWaitingPhoto,
   removePhoto,
+  removeSticker,
   replacePhoto,
   setLayout,
   setShape,
@@ -26,14 +31,17 @@ import { addStep, changeAllSteps, type History, redo, startHistory, undo } from 
 import type { Line, Segment } from '../model/lines'
 import type { Gesture } from '../model/placement'
 import type { FrameGesture } from '../model/polaroids'
+import type { StickerPicture } from '../model/stickers'
+import { NoTransparencyError } from '../photos/copies'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
 import { isStorageFull, loadPicture, saveCollage, type StoredCollage } from '../storage/database'
 import { useAppStore } from '../ui/app'
 
-type PhotoJob = { file: File; slot: number; done: (photo: OpenedPhoto) => void }
+/** `slot` is null for a cut-out, which becomes a sticker. */
+type PhotoJob = { file: Blob; slot: number | null; done: (photo: OpenedPhoto) => void }
 
-export type Mode = 'pictures' | 'frames'
+export type Mode = 'pictures' | 'frames' | 'stickers'
 export type FramesPanel = 'layout' | 'shape' | 'style'
 
 /** The open collage, its history and the photos that are still being opened. */
@@ -63,6 +71,10 @@ export const useEditorStore = defineStore('editor', () => {
 
   /** The selected Polaroid in Frames mode. It can also be an empty one, so this is a slot. */
   const selectedFrame = ref<number | null>(null)
+  const selectedStickerId = ref<string | null>(null)
+  const selectedSticker = computed(
+    () => collage.value?.stickers.find(({ id }) => id === selectedStickerId.value)?.id ?? null,
+  )
   const isMoving = computed(() => draft.value !== null)
 
   /** How many photos were chosen at the start. Null if the user starts with a layout. */
@@ -79,6 +91,7 @@ export const useEditorStore = defineStore('editor', () => {
   const jobs = shallowRef<PhotoJob[]>([])
   const progress = ref<{ current: number; total: number } | null>(null)
   const loadingSlots = computed(() => new Set(jobs.value.map((job) => job.slot)))
+  const openingSticker = computed(() => jobs.value.some((job) => job.slot === null))
   /** Photos that are still being opened belong to the collage that was open back then. */
   let visit = 0
 
@@ -91,10 +104,15 @@ export const useEditorStore = defineStore('editor', () => {
     progress.value = { current: 1, total: added.length }
     const thisVisit = visit
     let failed = 0
+    let opaque = false
     for (let job = jobs.value[0]; job; job = jobs.value[0]) {
-      const photo = await openPhoto(job.file).catch(() => null)
+      const photo = await openPhoto(job.file, job.slot === null ? 'cut-out' : 'photo').catch((error: unknown) =>
+        error instanceof NoTransparencyError ? 'opaque' : null,
+      )
       if (visit !== thisVisit) return
-      if (photo) {
+      if (photo === 'opaque') {
+        opaque = true
+      } else if (photo) {
         urls.add(photo.id, photo.screen)
         unsavedPhotos.set(photo.id, photo)
         job.done(photo)
@@ -106,6 +124,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
     progress.value = null
     if (failed > 0) app.tell(t('messages.notOpened', failed))
+    else if (opaque) app.tell(t('messages.noTransparency'))
   }
 
   // --- Saving ---------------------------------------------------------------------------------
@@ -122,7 +141,7 @@ export const useEditorStore = defineStore('editor', () => {
   const askingToLeave = ref(false)
 
   const emptySlots = computed(() => collage.value?.slots.filter((photo) => !photo).length ?? 0)
-  const canSave = computed(() => !progress.value && collage.value !== null && photosOf(collage.value).length > 0)
+  const canSave = computed(() => !progress.value && collage.value !== null && !isEmpty(collage.value))
 
   // Every change, undo and redo makes a new history, so no change can be forgotten.
   watch(history, () => void save(), { flush: 'sync' })
@@ -130,7 +149,7 @@ export const useEditorStore = defineStore('editor', () => {
   function save(): Promise<void> {
     const state = history.value?.present
     if (!state || id === null || state === savedState) return saving
-    worthKeeping ||= photosOf(state).length > 0
+    worthKeeping ||= !isEmpty(state)
     if (!worthKeeping) return saving
     savedState = state
     saving = store({ id, changedAt: Date.now(), collage: state }, visit)
@@ -207,11 +226,10 @@ export const useEditorStore = defineStore('editor', () => {
     select(null)
     app.screen = 'editor'
     const thisVisit = visit
-    for (const photo of [...stored.collage.slots, ...stored.collage.tray]) {
-      if (!photo) continue
-      loadPicture(photo.id, 'screen')
-        .then((jpeg) => {
-          if (visit === thisVisit && jpeg) urls.add(photo.id, jpeg)
+    for (const pictureId of pictureIds(stored.collage)) {
+      loadPicture(pictureId, 'screen')
+        .then((picture) => {
+          if (visit === thisVisit && picture) urls.add(pictureId, picture)
         })
         .catch(() => app.tell(t('messages.notLoaded')))
     }
@@ -304,6 +322,7 @@ export const useEditorStore = defineStore('editor', () => {
     waitingId.value = null
     swapping.value = false
     selectedFrame.value = null
+    selectedStickerId.value = null
     selectedPhoto.value = slot === null ? null : (collage.value?.slots[slot]?.id ?? null)
   }
 
@@ -359,6 +378,33 @@ export const useEditorStore = defineStore('editor', () => {
     void openPhotos([{ file, slot, done }])
   }
 
+  // --- Stickers mode --------------------------------------------------------------------------
+
+  function addSticker(picture: StickerPicture) {
+    const stickerId = crypto.randomUUID()
+    change((state) => addStickerTo(state, stickerId, picture))
+    // While it was opened, the user may have gone on to something else.
+    if (mode.value === 'stickers') selectedStickerId.value = stickerId
+  }
+
+  function addOwnSticker(file: Blob) {
+    const done = ({ id: pictureId, width, height }: OpenedPhoto) =>
+      addSticker({ kind: 'own', id: pictureId, width, height })
+    void openPhotos([{ file, slot: null, done }])
+  }
+
+  function tapSticker(stickerId: string) {
+    selectedStickerId.value = stickerId
+    change((state) => bringStickerToFront(state, stickerId))
+  }
+
+  function removeSelectedSticker() {
+    const stickerId = selectedSticker.value
+    if (stickerId !== null) change((state) => removeSticker(state, stickerId))
+  }
+
+  // --- Gestures -------------------------------------------------------------------------------
+
   let gestureStart: Collage | null = null
 
   /** Call this at the start of a gesture and each time a finger is added or lifted. */
@@ -377,6 +423,14 @@ export const useEditorStore = defineStore('editor', () => {
 
   function movePolaroid(slot: number, fingers: FrameGesture) {
     if (gestureStart) draft.value = movePolaroidInCollage(gestureStart, slot, fingers)
+  }
+
+  function beginSticker(stickerId: string) {
+    selectedStickerId.value = stickerId
+  }
+
+  function moveSticker(stickerId: string, fingers: FrameGesture) {
+    if (gestureStart) draft.value = moveStickerIn(gestureStart, stickerId, fingers)
   }
 
   function dragLine(line: Line, position: number, snapDistance: number) {
@@ -443,6 +497,14 @@ export const useEditorStore = defineStore('editor', () => {
     selectedFrame,
     beginPolaroid,
     movePolaroid,
+    selectedSticker,
+    openingSticker,
+    addSticker,
+    addOwnSticker,
+    tapSticker,
+    removeSelectedSticker,
+    beginSticker,
+    moveSticker,
     dragLine,
     guide,
     framesPanel,
