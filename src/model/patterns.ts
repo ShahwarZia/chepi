@@ -1,0 +1,133 @@
+import { canvasSize, type Shape, type Size } from './canvas'
+
+// The names are stored in saved collages. Never rename or remove one.
+export const PATTERNS = ['dots', 'stripes', 'checks', 'squared', 'scales', 'confetti', 'hearts', 'stars'] as const
+export type Pattern = (typeof PATTERNS)[number]
+
+/** The short side of every canvas in the units of the patterns. In the menu, one unit is one pixel. */
+export const SHORT_SIDE = 732
+
+export function patternArea(shape: Shape): Size {
+  const { width, height } = canvasSize(shape)
+  const scale = SHORT_SIDE / Math.min(width, height)
+  return { width: width * scale, height: height * scale }
+}
+
+/** One path for the whole area. SVG and canvas understand the same text. */
+export type PatternPath = { d: string; opacity: number; /** Null fills the path. */ lineWidth: number | null }
+
+/** All positions from 0 to the end of a side, and one more so that nothing is missing there. */
+function steps(length: number, tile: number): number[] {
+  return Array.from({ length: Math.ceil(length / tile) + 1 }, (_, index) => index * tile)
+}
+
+/** Repeats one drawing over the whole area. */
+function repeat({ width, height }: Size, tile: number, draw: (x: number, y: number) => string): string {
+  return steps(height, tile)
+    .flatMap((y) => steps(width, tile).map((x) => draw(x, y)))
+    .join('')
+}
+
+function circle(x: number, y: number, radius: number): string {
+  return `M${x - radius} ${y}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0z`
+}
+
+const round = (value: number) => Math.round(value * 1000) / 1000
+
+function polygon(points: [x: number, y: number][]): string {
+  return `M${points.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}z`
+}
+
+/** A small bar around a point, turned by an angle in degrees */
+function bar(x: number, y: number, angle: number): string {
+  const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)]
+  const corners = [[-3.5, -1.25], [3.5, -1.25], [3.5, 1.25], [-3.5, 1.25]] as const
+  return polygon(corners.map(([a, b]) => [x + a * cos - b * sin, y + a * sin + b * cos]))
+}
+
+/** 10 wide, with its middle at the point */
+function star(x: number, y: number): string {
+  const outer = 5 / Math.sin((72 * Math.PI) / 180)
+  return polygon(
+    Array.from({ length: 10 }, (_, index) => {
+      const radius = index % 2 === 0 ? outer : outer * 0.45
+      const angle = (index * Math.PI) / 5
+      return [x + radius * Math.sin(angle), y - radius * Math.cos(angle)]
+    }),
+  )
+}
+
+/** 10 wide, with its middle at the point */
+function heart(x: number, y: number): string {
+  return `M${x} ${y + 4.5}c-2 -1.6 -5 -3.6 -5 -6.4a2.6 2.6 0 0 1 5 -1a2.6 2.6 0 0 1 5 1c0 2.8 -3 4.8 -5 6.4z`
+}
+
+const filled = (d: string, opacity = 1): PatternPath => ({ d, opacity, lineWidth: null })
+const lines = (d: string, lineWidth: number): PatternPath => ({ d, opacity: 1, lineWidth })
+
+const DRAWINGS: Record<Pattern, (area: Size) => PatternPath[]> = {
+  dots: (area) => [filled(repeat(area, 18, (x, y) => circle(x + 9, y + 9, 3.5)))],
+  stripes: ({ width, height }) => {
+    // At 45 degrees, a stripe of 8 and the space of 8 after it are this wide on a level line.
+    const tile = 16 * Math.SQRT2
+    // Longer than the area, so that the ends of the lines are never visible.
+    const long = height + 20
+    return [lines(steps(width + long, tile).map((x) => `M${round(x - long)} -10l${long} ${long}`).join(''), 8)]
+  },
+  checks: ({ width, height }) => [
+    filled(steps(width, 20).map((x) => `M${x} 0h10v${height}h-10z`).join(''), 0.5),
+    filled(steps(height, 20).map((y) => `M0 ${y}h${width}v10h${-width}z`).join(''), 0.5),
+  ],
+  squared: ({ width, height }) => [
+    lines(
+      steps(width, 14).map((x) => `M${x} 0v${height}`).join('') +
+        steps(height, 14).map((y) => `M0 ${y}h${width}`).join(''),
+      1.2,
+    ),
+  ],
+  scales: (area) => [
+    lines(
+      repeat(area, 22, (x, y) => `M${x} ${y}a11 11 0 0 0 22 0M${x - 11} ${y + 11}a11 11 0 0 0 22 0`),
+      2,
+    ),
+  ],
+  confetti: (area) => [
+    filled(
+      repeat(
+        area,
+        32,
+        (x, y) => circle(x + 7, y + 8, 2) + circle(x + 23, y + 24, 2) + bar(x + 23, y + 7, 35) + bar(x + 8, y + 23, -50),
+      ),
+    ),
+  ],
+  hearts: (area) => [filled(repeat(area, 24, (x, y) => heart(x + 12, y + 12)))],
+  stars: (area) => [filled(repeat(area, 24, (x, y) => star(x + 12, y + 12)))],
+}
+
+/** What has to be drawn on top of the colour, for the screen, the menu and the saved picture. */
+export function patternPaths(pattern: Pattern, area: Size): PatternPath[] {
+  return DRAWINGS[pattern](area)
+}
+
+const SECOND_COLORS: Record<string, string> = {
+  '#ffffff': '#c7c4bc',
+  '#f6efe2': '#a9bda0',
+  '#b93a58': '#f2cfd0',
+  '#2f4358': '#f6efe2',
+}
+/** White is hard to see on colours lighter than this. Blush is the lightest one that still gets white. */
+const VERY_LIGHT = 0.75
+
+/** How light a colour looks, from 0 to 1 */
+function lightness(color: string): number {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => {
+    const share = Number.parseInt(color.slice(start, start + 2), 16) / 255
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+/** The colour of the pattern on a background of this colour. */
+export function secondColor(color: string): string {
+  return SECOND_COLORS[color.toLowerCase()] ?? (lightness(color) > VERY_LIGHT ? '#c7c4bc' : '#ffffff')
+}

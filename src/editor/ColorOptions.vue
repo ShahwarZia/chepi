@@ -5,7 +5,7 @@
       :key="value"
       class="color"
       :aria-label="t(name)"
-      :aria-pressed="value === color"
+      :aria-pressed="!covered && value === color"
       @click="editor.changeStyle({ color: value })"
     >
       <span :style="{ background: value }" />
@@ -29,11 +29,15 @@ import { useI18n } from 'vue-i18n'
 import { useEditorStore } from './editor'
 import { COLORS, valueOf } from './styleOptions'
 
-const { color } = defineProps<{ color: string }>()
+const { color, covered } = defineProps<{
+  color: string
+  /** A photo lies on the colour, so none is chosen. */
+  covered: boolean
+}>()
 const { t } = useI18n()
 const editor = useEditorStore()
 
-const isOwnColor = computed(() => COLORS.every(({ value }) => value !== color))
+const isOwnColor = computed(() => !covered && COLORS.every(({ value }) => value !== color))
 
 // Some phones report the end of the colour picker late or never.
 onUnmounted(() => editor.endGesture())

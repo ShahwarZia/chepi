@@ -8,6 +8,7 @@ import {
   createCollage,
   movePhotoInSlot,
   photosOf,
+  pictureIds,
   placeWaitingPhoto,
   removePhoto,
   replacePhoto,
@@ -84,7 +85,7 @@ test('a waiting photo swaps with a photo or fills an empty slot', () => {
 
 test('the style changes alone, and round corners fit into small slots', () => {
   const round = setStyle(full, { corners: 0.1, color: '#1f1d19' })
-  expect(round.style).toEqual({ gap: 0.02, edge: 0.02, corners: 0.1, color: '#1f1d19' })
+  expect(round.style).toEqual({ ...full.style, corners: 0.1, color: '#1f1d19' })
   expect(round.slots).toBe(full.slots)
   // 10 percent of the short side, which is 2400 in a 4:5 collage
   expect(cornerRadius(round, { width: 900, height: 1000 })).toBe(240)
@@ -92,10 +93,17 @@ test('the style changes alone, and round corners fit into small slots', () => {
   expect(setStyle(round, { corners: 0.1 })).toBe(round)
 })
 
-test('a collage from before the corners existed opens with square ones', () => {
+test('a collage from before corners and patterns existed opens without them', () => {
   const { corners: _, ...oldStyle } = full.style
   const old = { ...full, style: { ...oldStyle, color: '#b93a58' } } as Collage
-  expect(completeCollage(old).style).toEqual({ gap: 0.02, edge: 0.02, corners: 0, color: '#b93a58' })
+  expect(completeCollage(old).style).toEqual({
+    gap: 0.02,
+    edge: 0.02,
+    corners: 0,
+    color: '#b93a58',
+    pattern: null,
+    photo: null,
+  })
 })
 
 test('changes that change nothing return the same collage', () => {
@@ -119,7 +127,7 @@ test('a collage from version 1 opens exactly as it was saved', () => {
     shape: '3:2',
     layoutId: 'polaroids-2',
     arrangement: { direction: 'free', frames: [frame, { ...frame, centerX: 0.7, angle: 6 }], order: [1, 0] },
-    style: { gap: 0.03, edge: 0, corners: 0.05, color: '#123456' },
+    style: { gap: 0.03, edge: 0, corners: 0.05, color: '#123456', pattern: null, photo: null },
     slots: [placed, null],
     tray: [{ ...placed, id: 'b' }],
     stickers: [
@@ -138,4 +146,18 @@ test('copies of photos that were saved inside a collage are left out', () => {
     tray: full.slots.slice(0, 1).map((photo) => ({ ...photo!, ...copies })),
   }
   expect(withoutCopies(bloated)).toEqual({ ...full, tray: [full.slots[0]] })
+})
+
+test('the background is a colour with a pattern, or a photo', () => {
+  const dots = setStyle(full, { pattern: 'dots' })
+  expect(setStyle(dots, { color: '#b93a58' }).style).toMatchObject({ pattern: 'dots', color: '#b93a58' })
+  const withPhoto = setStyle(dots, { photo: photo('behind') })
+  expect(withPhoto.style).toMatchObject({ pattern: null, photo: { id: 'behind' } })
+  expect(setStyle(withPhoto, { gap: 0 }).style.photo).not.toBe(null)
+  // Also the colour that was there before
+  expect(setStyle(withPhoto, { color: dots.style.color }).style).toMatchObject({ pattern: null, photo: null })
+  expect(setStyle(withPhoto, { pattern: null }).style.photo).toBe(null)
+  expect(setStyle(withPhoto, { pattern: 'stars' }).style).toMatchObject({ pattern: 'stars', photo: null })
+  expect(pictureIds(withPhoto)).toContain('behind')
+  expect(photosOf(withPhoto)).toHaveLength(5)
 })

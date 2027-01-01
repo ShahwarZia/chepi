@@ -1,6 +1,7 @@
 import { canvasSize } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
-import { visibleRect } from '../model/placement'
+import { patternArea, patternPaths, secondColor } from '../model/patterns'
+import { placeInMiddle, visibleRect } from '../model/placement'
 import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
 import type { Sticker } from '../model/stickers'
 import { toBlob } from '../photos/toBlob'
@@ -42,6 +43,34 @@ async function openSticker(sticker: Sticker, { load, librarySticker }: Sources):
   return createImageBitmap(toBlob(png))
 }
 
+async function drawBackground(context: OffscreenCanvasRenderingContext2D, { shape, style }: Collage, { load }: Sources) {
+  const { width, height } = canvasSize(shape)
+  context.fillStyle = style.color
+  context.fillRect(0, 0, width, height)
+  if (style.photo) {
+    const jpeg = await load(style.photo.id)
+    if (!jpeg) throw new Error('The photo of the background is missing')
+    const bitmap = await createImageBitmap(toBlob(jpeg))
+    const { x, y, ...part } = visibleRect(placeInMiddle(style.photo), { width, height })
+    const source = [x * bitmap.width, y * bitmap.height, part.width * bitmap.width, part.height * bitmap.height] as const
+    context.drawImage(bitmap, ...source, 0, 0, width, height)
+    bitmap.close()
+  }
+  if (style.pattern) {
+    const area = patternArea(shape)
+    context.save()
+    context.scale(width / area.width, height / area.height)
+    context.fillStyle = context.strokeStyle = secondColor(style.color)
+    for (const { d, opacity, lineWidth } of patternPaths(style.pattern, area)) {
+      context.globalAlpha = opacity
+      context.lineWidth = lineWidth ?? 1
+      if (lineWidth === null) context.fill(new Path2D(d))
+      else context.stroke(new Path2D(d))
+    }
+    context.restore()
+  }
+}
+
 /** Draws the collage in full size. The screen uses the same data, so both look the same. */
 export async function renderCollage(collage: Collage, sources: Sources): Promise<Blob> {
   const { width, height } = canvasSize(collage.shape)
@@ -49,8 +78,7 @@ export async function renderCollage(collage: Collage, sources: Sources): Promise
   const context = canvas.getContext('2d')
   if (!context) throw new Error('No canvas available')
   context.imageSmoothingQuality = 'high'
-  context.fillStyle = collage.style.color
-  context.fillRect(0, 0, width, height)
+  await drawBackground(context, collage, sources)
 
   // One after another, because an opened photo needs much memory.
   const places = collagePlaces(collage)

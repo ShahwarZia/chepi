@@ -62,17 +62,21 @@ test('the sizes of the menu, and undo and redo exactly in the middle', async () 
   expect(swap.x - replace.x).toBe(56 + 28)
 
   await button('Frames').tap()
-  const groups = ['Layout', 'Shape', 'Borders', 'Colour']
+  const groups = ['Layout', 'Shape', 'Borders', 'Colour', 'Pattern']
   for (const group of groups) {
     await button(group).tap()
     expect(await box(page.locator('.choices'))).toMatchObject({ x: 0, y: 674, width: 390, height: 76 })
     const row = await Promise.all(groups.map(async (name) => box(button(name))))
     for (const { y, height } of row) expect([y, height]).toEqual([766, 44])
     expect(row[1].x - row[0].x - row[0].width).toBeCloseTo(2, 3)
-    expect((row[0].x + row[3].x + row[3].width) / 2).toBeCloseTo(195, 0)
+    expect((row[0].x + row[4].x + row[4].width) / 2).toBeCloseTo(195, 0)
     // In every group, the lines can be moved.
     expect(await page.locator('.stage .handle').count()).toBe(4)
   }
+  const tiles = await page.locator('.choices button').all()
+  expect(tiles).toHaveLength(10)
+  for (const tile of tiles) expect(await box(tile)).toMatchObject({ y: 684, width: 56, height: 56 })
+  await button('Colour').tap()
   const circles = await page.locator('.color span').all()
   expect(circles).toHaveLength(9)
   for (const circle of circles) expect(await box(circle)).toMatchObject({ width: 34, height: 34 })

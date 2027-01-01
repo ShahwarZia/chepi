@@ -2,6 +2,7 @@ import { DEFAULT_SHAPE, type Shape, type Size, canvasSize } from './canvas'
 import { type Grid, type GridSpacing, slotCount, slotRects } from './grid'
 import { type Line, moveLine, type Segment } from './lines'
 import { type Gesture, type Photo, type PlacedPhoto, type Point, movePhoto, placeInMiddle } from './placement'
+import type { Pattern } from './patterns'
 import {
   bringToFront,
   centerOf,
@@ -19,7 +20,14 @@ import { addSticker, moveSticker, type Sticker, type StickerPicture, stickerPlac
 export const MAX_PHOTOS = 9
 
 /** `corners` is the radius of the photos, like the spacing a fraction of the short side. */
-export type CollageStyle = GridSpacing & { corners: number; color: string }
+export type CollageStyle = GridSpacing & {
+  corners: number
+  color: string
+  /** Lies on the colour, in a second colour that follows from it. */
+  pattern: Pattern | null
+  /** Fills the background instead of the colour. It is not one of the 9 photos. */
+  photo: Photo | null
+}
 
 /** Where the photos are: in a grid without gaps, or as Polaroids that lie anywhere. */
 export type Arrangement = Grid | Polaroids
@@ -38,7 +46,7 @@ export type Collage = {
   stickers: Sticker[]
 }
 
-const START_STYLE: CollageStyle = { gap: 0.02, edge: 0.02, corners: 0, color: '#ffffff' }
+const START_STYLE: CollageStyle = { gap: 0.02, edge: 0.02, corners: 0, color: '#ffffff', pattern: null, photo: null }
 
 function placeCount(arrangement: Arrangement): number {
   return arrangement.direction === 'free' ? arrangement.frames.length : slotCount(arrangement)
@@ -88,12 +96,17 @@ export function photosOf(collage: Collage): PlacedPhoto[] {
 
 /** Nothing to keep or to save before there is something in the collage. */
 export function isEmpty(collage: Collage): boolean {
-  return collage.stickers.length === 0 && collage.slots.every((photo) => photo === null)
+  return collage.stickers.length === 0 && !collage.style.photo && collage.slots.every((photo) => photo === null)
 }
 
 /** All pictures of the user that belong to a collage. Everything else can be deleted. */
-export function pictureIds({ slots, tray, stickers = [] }: Pick<OldCollage, 'slots' | 'tray' | 'stickers'>): string[] {
-  const photos = [...slots, ...tray].flatMap((photo) => (photo ? [photo.id] : []))
+export function pictureIds({
+  slots,
+  tray,
+  style,
+  stickers = [],
+}: Pick<OldCollage, 'slots' | 'tray' | 'style' | 'stickers'>): string[] {
+  const photos = [...slots, ...tray, style.photo].flatMap((photo) => (photo ? [photo.id] : []))
   return [...photos, ...stickers.flatMap(({ picture }) => (picture.kind === 'own' ? [picture.id] : []))]
 }
 
@@ -127,8 +140,11 @@ export function cornerRadius(collage: Collage, slot: Size): number {
   return Math.min(wanted, slot.width / 2, slot.height / 2)
 }
 
+/** There is either a photo or a colour behind everything. Choosing one of them replaces the other. */
 export function setStyle(collage: Collage, change: Partial<CollageStyle>): Collage {
   const style = { ...collage.style, ...change }
+  if (change.photo) style.pattern = null
+  else if (change.color !== undefined || change.pattern !== undefined) style.photo = null
   const same = (Object.keys(style) as (keyof CollageStyle)[]).every((key) => style[key] === collage.style[key])
   return same ? collage : { ...collage, style }
 }

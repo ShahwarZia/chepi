@@ -1,42 +1,54 @@
 <template>
-  <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
-    <rect :width="size.width" :height="size.height" :fill="collage.style.color" />
-    <g v-for="{ slot, rect, place, viewBox, photo } in polaroids" :key="slot" :transform="turned(place)">
-      <PolaroidPaper :frame="place.frame" />
-      <svg v-if="photo && url(photo.id)" v-bind="rect" :viewBox preserveAspectRatio="none">
-        <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
-      </svg>
-      <rect v-else v-bind="rect" class="empty" />
-    </g>
-    <template v-for="{ slot: index, rect, radius, photo, viewBox } in tiles" :key="index">
-      <clipPath v-if="radius > 0" :id="`${id}-${index}`">
-        <rect v-bind="rect" :rx="radius" />
-      </clipPath>
-      <g v-if="photo && url(photo.id)" :clip-path="radius > 0 ? `url(#${id}-${index})` : undefined">
-        <svg v-bind="rect" :viewBox preserveAspectRatio="none">
+  <div class="view" :style="{ aspectRatio: `${size.width} / ${size.height}` }">
+    <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
+      <rect :width="size.width" :height="size.height" :fill="hasBackground ? 'none' : collage.style.color" />
+      <g v-for="{ slot, rect, place, viewBox, photo } in polaroids" :key="slot" :transform="turned(place)">
+        <PolaroidPaper :frame="place.frame" />
+        <svg v-if="photo && url(photo.id)" v-bind="rect" :viewBox preserveAspectRatio="none">
           <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
         </svg>
+        <rect v-else v-bind="rect" class="empty" />
       </g>
-      <rect v-else v-bind="rect" :rx="radius" class="empty" />
-    </template>
-    <image
-      v-for="{ id: stickerId, href, place } in stickers"
-      :key="stickerId"
-      v-bind="place.frame"
-      :href
-      :transform="turned(place)"
-      preserveAspectRatio="none"
+      <template v-for="{ slot: index, rect, radius, photo, viewBox } in tiles" :key="index">
+        <clipPath v-if="radius > 0" :id="`${id}-${index}`">
+          <rect v-bind="rect" :rx="radius" />
+        </clipPath>
+        <g v-if="photo && url(photo.id)" :clip-path="radius > 0 ? `url(#${id}-${index})` : undefined">
+          <svg v-bind="rect" :viewBox preserveAspectRatio="none">
+            <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
+          </svg>
+        </g>
+        <rect v-else v-bind="rect" :rx="radius" class="empty" />
+      </template>
+      <image
+        v-for="{ id: stickerId, href, place } in stickers"
+        :key="stickerId"
+        v-bind="place.frame"
+        :href
+        :transform="turned(place)"
+        preserveAspectRatio="none"
+      />
+    </svg>
+    <CollageBackground
+      v-if="hasBackground"
+      class="background"
+      :area
+      :color="collage.style.color"
+      :pattern="collage.style.pattern"
+      :photo="collage.style.photo ? url(collage.style.photo.id) : undefined"
     />
-  </svg>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { canvasSize, type Rect } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
+import { patternArea } from '../model/patterns'
 import { visibleRect } from '../model/placement'
 import { centerOf, type Place } from '../model/polaroids'
 import { stickerUrl } from '../stickers/library'
+import CollageBackground from './CollageBackground.vue'
 import PolaroidPaper from './PolaroidPaper.vue'
 
 const { collage, url } = defineProps<{
@@ -47,6 +59,10 @@ const { collage, url } = defineProps<{
 
 const id = useId()
 const size = computed(() => canvasSize(collage.shape))
+// Only a new shape may give a new area. Otherwise the whole pattern is made again for every move of a finger.
+const shape = computed(() => collage.shape)
+const area = computed(() => patternArea(shape.value))
+const hasBackground = computed(() => collage.style.pattern !== null || collage.style.photo !== null)
 const isFree = computed(() => collage.arrangement.direction === 'free')
 
 /**
@@ -104,8 +120,23 @@ function turned({ frame, angle }: Place): string {
 </script>
 
 <style scoped>
-svg {
+.view {
+  position: relative;
+  isolation: isolate;
+}
+
+.view > svg {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A layer of its own. A pattern has thousands of shapes, which must not be drawn again for every move. */
+.background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  will-change: transform;
 }
 
 .empty {

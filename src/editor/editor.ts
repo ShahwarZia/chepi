@@ -561,6 +561,10 @@ export const useEditorStore = defineStore('editor', () => {
     change((state) => setStyle(state, style))
   }
 
+  function setBackgroundPhoto(file: File) {
+    void openPhotos([{ file, slot: -1, adds: false, done: (photo) => changeStyle({ photo }) }])
+  }
+
   function endGesture() {
     gestureStart = null
     guide.value = null
@@ -621,6 +625,7 @@ export const useEditorStore = defineStore('editor', () => {
     guide,
     previewStyle,
     changeStyle,
+    setBackgroundPhoto,
     endGesture,
   }
 })

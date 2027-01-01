@@ -93,7 +93,7 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ### 3.3 Modes and menu
 
-A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items. What is not built yet is hidden: Pattern until phase 11, Text until phase 12.
+A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items. What is not built yet is hidden: Text until phase 12.
 
 **Rule for every mode:** choices on top, groups in the bottom row. No sub-menus and no Done button. Three looks with three meanings:
 
@@ -175,7 +175,7 @@ For the whole collage, in Frames mode:
 - All sizes are fractions of the canvas, so the saved picture has the same proportions as the screen.
 - **Start values:** space and edge 2 percent of the short side, corners square, white, no pattern.
 
-**Pattern (phase 11):** None, Dots, Stripes, Checks, Squared paper, Scales, Confetti, Hearts, Stars, then a tile for an own photo. Tiles are 56 x 56 px with radius 12 px.
+**Pattern:** None, Dots, Stripes, Checks, Squared paper, Scales, Confetti, Hearts, Stars, then a tile for an own photo. Tiles are 56 x 56 px with radius 12 px.
 
 - The pattern lies behind everything: lines, edge, empty places and behind Polaroids.
 - Patterns always use the chosen colour, also in their tiles. Changing the colour keeps the pattern.
@@ -321,3 +321,5 @@ In every phase, old saved collages must open unchanged. This is tested.
 ## 6. Not in version 2
 
 Special text styles, moving the background photo, more sticker packs, "show whole photo" button, photo editing, AI, second language.
+
+Planned for later: deleting stickers from Custom.
