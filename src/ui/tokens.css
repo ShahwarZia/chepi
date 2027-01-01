@@ -9,8 +9,11 @@
 
   --ink: #1f1d19;
   --on-ink: #ffffff;
+  /* The sheet of a layout preview. A collage brings its own colour. */
+  --paper: #ffffff;
   --backdrop: rgb(31 29 25 / 40%);
 
+  --radius-tiny: 4px;
   --radius-small: 12px;
   --radius-button: 16px;
 

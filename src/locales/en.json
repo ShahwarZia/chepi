@@ -1,7 +1,32 @@
 {
+  "common": {
+    "back": "Back",
+    "done": "Done",
+    "ok": "OK",
+    "photos": "No photos | {n} photo | {n} photos"
+  },
   "start": {
     "title": "My collages",
     "emptyTitle": "No collages yet",
-    "emptyText": "Put a few photos together. Your collages will wait for you here."
+    "emptyText": "Put a few photos together. Your collages will wait for you here.",
+    "pickPhotos": "Pick photos",
+    "pickLayout": "Pick a layout"
+  },
+  "layouts": {
+    "title": "Pick a layout",
+    "count": "Number of photos",
+    "option": "Layout {number}"
+  },
+  "editor": {
+    "back": "Back to my collages",
+    "addPhoto": "Add a photo",
+    "layout": "Layout",
+    "shape": "Shape",
+    "opening": "Opening photo {current} of {total}",
+    "waiting": "{n} photo waiting | {n} photos waiting"
+  },
+  "messages": {
+    "tooMany": "A collage has up to {max} photos. The first {max} are used.",
+    "notOpened": "{n} photo could not be opened. Please try another one. | {n} photos could not be opened. Please try others."
   }
 }

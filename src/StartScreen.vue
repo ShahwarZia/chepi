@@ -1,7 +1,13 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useEditorStore } from './editor/editor'
+import PhotoInput from './photos/PhotoInput.vue'
+import AppIcon from './ui/AppIcon.vue'
 
 const { t } = useI18n()
+const editor = useEditorStore()
+const input = useTemplateRef('input')
 </script>
 
 <template>
@@ -13,7 +19,15 @@ const { t } = useI18n()
       <p class="empty-title">{{ t('start.emptyTitle') }}</p>
       <p>{{ t('start.emptyText') }}</p>
     </section>
-    <footer></footer>
+    <footer>
+      <button class="pick main" @click="input?.open()">
+        <AppIcon name="photo" :size="26" :stroke="1.8" />{{ t('start.pickPhotos') }}
+      </button>
+      <button class="pick" @click="editor.startWithLayout">
+        <AppIcon name="layout" :size="26" :stroke="1.8" />{{ t('start.pickLayout') }}
+      </button>
+    </footer>
+    <PhotoInput ref="input" multiple @pick="editor.startWithPhotos" />
   </div>
 </template>
 
@@ -55,8 +69,28 @@ h1 {
 
 footer {
   flex: none;
-  min-height: calc(var(--safe-bottom) + 94px);
-  padding: 24px 16px 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  /* The design keeps 40 px below the buttons, 6 more than the home indicator needs. */
+  padding: 24px 16px calc(max(var(--safe-bottom), 10px) + 6px);
   background: var(--grey-4);
+}
+
+.pick {
+  height: 64px;
+  padding: 0 12px;
+  border-radius: var(--radius-button);
+  background: var(--grey-3);
+  font-weight: var(--semibold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pick.main {
+  background: var(--ink);
+  color: var(--on-ink);
 }
 </style>
