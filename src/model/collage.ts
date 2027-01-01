@@ -64,6 +64,19 @@ export type OldCollage = Omit<Collage, 'arrangement' | 'style' | 'stickers'> & {
   stickers?: Sticker[]
 }
 
+/** Until phase 10, a copy of every photo was saved inside the collage by mistake. This leaves it out. */
+export function withoutCopies<T extends Pick<Collage, 'slots' | 'tray'>>(collage: T): T {
+  const clean = ({ id, width, height, centerX, centerY, zoom }: PlacedPhoto): PlacedPhoto => ({
+    id,
+    width,
+    height,
+    centerX,
+    centerY,
+    zoom,
+  })
+  return { ...collage, slots: collage.slots.map((photo) => photo && clean(photo)), tray: collage.tray.map(clean) }
+}
+
 export function completeCollage({ grid, arrangement = grid, style, stickers = [], ...rest }: OldCollage): Collage {
   if (!arrangement) throw new Error('A collage has no layout')
   return { ...rest, arrangement, style: { ...START_STYLE, ...style }, stickers }

@@ -125,7 +125,8 @@ export const useEditorStore = defineStore('editor', () => {
       } else if (photo) {
         urls.add(photo.id, photo.screen)
         unsavedPhotos.set(photo.id, photo)
-        job.done(photo)
+        // Only the facts. The pictures themselves are stored apart from the collage.
+        job.done({ id: photo.id, width: photo.width, height: photo.height })
       } else {
         failed++
       }

@@ -16,6 +16,7 @@ import {
   setStyle,
   slotsToFill,
   swapPhotos,
+  withoutCopies,
 } from './collage'
 
 const photo = (id: string) => ({ id, width: 3000, height: 2000 })
@@ -127,4 +128,14 @@ test('a collage from version 1 opens exactly as it was saved', () => {
     ],
   }
   expect(completeCollage(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
+})
+
+test('copies of photos that were saved inside a collage are left out', () => {
+  const copies = { full: new ArrayBuffer(8), screen: new ArrayBuffer(8), small: new ArrayBuffer(8) }
+  const bloated = {
+    ...full,
+    slots: full.slots.map((photo) => photo && { ...photo, ...copies }),
+    tray: full.slots.slice(0, 1).map((photo) => ({ ...photo!, ...copies })),
+  }
+  expect(withoutCopies(bloated)).toEqual({ ...full, tray: [full.slots[0]] })
 })
