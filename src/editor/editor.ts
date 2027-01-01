@@ -30,13 +30,14 @@ import {
 } from '../model/collage'
 import { addStep, changeAllSteps, changeStepsFrom, type History, redo, startHistory, undo } from '../model/history'
 import type { Line, Segment } from '../model/lines'
-import type { Gesture, Point } from '../model/placement'
+import type { Gesture, Photo, Point } from '../model/placement'
 import type { FrameGesture } from '../model/polaroids'
 import { recentSticker, type StickerPicture } from '../model/stickers'
 import { NoTransparencyError } from '../photos/copies'
+import { looksTheSame } from '../photos/sameCutOut'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
-import { isStorageFull, loadPicture, type NewInLists, saveCollage, type StoredCollage } from '../storage/database'
+import { isStorageFull, loadImported, loadPicture, loadRecent, type NewInLists, saveCollage, type StoredCollage } from '../storage/database'
 import { useStickerListsStore } from '../storage/stickerLists'
 import { useAppStore } from '../ui/app'
 
@@ -46,7 +47,7 @@ type PhotoJob = {
   slot: number | null
   /** The collage gets one more photo. */
   adds: boolean
-  done: (photo: OpenedPhoto) => void
+  done: (photo: Photo) => void
 }
 
 export type Mode = 'pictures' | 'frames' | 'stickers'
@@ -115,9 +116,12 @@ export const useEditorStore = defineStore('editor', () => {
       const photo = await openPhoto(job.file, job.slot === null ? 'cut-out' : 'photo').catch((error: unknown) =>
         error instanceof NoTransparencyError ? 'opaque' : null,
       )
+      const known = job.slot === null && photo && photo !== 'opaque' ? await findCutOut(photo) : null
       if (visit !== thisVisit) return
       if (photo === 'opaque') {
         opaque = true
+      } else if (known) {
+        job.done(known)
       } else if (photo) {
         urls.add(photo.id, photo.screen)
         unsavedPhotos.set(photo.id, photo)
@@ -131,6 +135,22 @@ export const useEditorStore = defineStore('editor', () => {
     progress.value = null
     if (failed > 0) app.tell(t('messages.notOpened', failed))
     else if (opaque) app.tell(t('messages.noTransparency'))
+  }
+
+  /** The same cut-out from an earlier import, so that it is not stored and listed twice. */
+  async function findCutOut({ width, height, small }: OpenedPhoto): Promise<Photo | null> {
+    try {
+      const [imported, recent] = await Promise.all([loadImported(), loadRecent()])
+      const used = recent.flatMap(({ picture }) => (picture.kind === 'own' ? [picture] : []))
+      for (const known of [...unsavedInLists.imported, ...imported, ...used]) {
+        if (known.width !== width || known.height !== height) continue
+        const other = unsavedPhotos.get(known.id)?.small ?? (await loadPicture(known.id, 'small'))
+        if (other && (await looksTheSame(small, other))) return known
+      }
+    } catch {
+      // Then it is simply added once more.
+    }
+    return null
   }
 
   // --- Saving ---------------------------------------------------------------------------------
@@ -372,7 +392,7 @@ export const useEditorStore = defineStore('editor', () => {
     const free = slotsToFill(collage.value, slot).filter((other) => !loadingSlots.value.has(other))
     /** The collage directly after the first photo. The others are added to the same step. */
     let step: Collage | null = null
-    const add = (photo: OpenedPhoto, target: number) => {
+    const add = (photo: Photo, target: number) => {
       const withPhoto = (state: Collage) => addPhoto(state, photo, target)
       if (step) {
         step = changeSince(step, withPhoto)
@@ -452,7 +472,7 @@ export const useEditorStore = defineStore('editor', () => {
     const oldId = selectedPhoto.value
     if (slot === null || oldId === null) return
     swapping.value = false
-    const done = (photo: OpenedPhoto) => {
+    const done = (photo: Photo) => {
       if (selectedPhoto.value === oldId) selectedPhoto.value = photo.id
       change((state) => replacePhoto(state, oldId, photo))
     }
@@ -475,7 +495,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function addOwnSticker(file: Blob, at?: Point) {
-    const done = ({ id: pictureId, width, height }: OpenedPhoto) => {
+    const done = ({ id: pictureId, width, height }: Photo) => {
       const { imported, recent } = unsavedInLists
       unsavedInLists = { imported: [...imported, { id: pictureId, width, height, importedAt: Date.now() }], recent }
       addSticker({ kind: 'own', id: pictureId, width, height }, at)

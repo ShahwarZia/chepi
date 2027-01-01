@@ -38,17 +38,19 @@ function stickersOf(page) {
   })
 }
 
-/** A red circle as a PNG, or without transparency as a JPEG */
-async function picture(page, type) {
-  const base64 = await page.evaluate(async (type) => {
+/** A red circle as a PNG, or without transparency as a JPEG. Each `number` up to 25 looks different. */
+async function picture(page, type, number = 0) {
+  const base64 = await page.evaluate(async ([type, number]) => {
     const canvas = new OffscreenCanvas(600, 300)
     const context = canvas.getContext('2d')
     context.fillStyle = '#ff0000'
     context.ellipse(300, 150, 290, 140, 0, 0, 7)
     context.fill()
+    context.fillStyle = '#0000ff'
+    context.fillRect(100 + (number % 5) * 80, 60 + Math.floor(number / 5) * 35, 60, 30)
     const blob = await canvas.convertToBlob({ type })
     return new Uint8Array(await blob.arrayBuffer()).toBase64()
-  }, type)
+  }, [type, number])
   return { name: 'picture', mimeType: type, buffer: Buffer.from(base64, 'base64') }
 }
 
@@ -244,9 +246,8 @@ test('imported stickers can be used in other collages, also after their collage 
 test('the last 20 imported stickers are kept, older ones leave no pictures behind', async () => {
   const { context, page, button } = await openStickers()
   await button('Custom').tap()
-  const png = await picture(page, 'image/png')
   for (let count = 1; count <= 21; count++) {
-    await pick(page, button('Photos'), [png])
+    await pick(page, button('Photos'), [await picture(page, 'image/png', count)])
     await expect.poll(async () => (await stored(page))[1]).toBe(count)
   }
   await button('Your cut-out 20').waitFor()
@@ -404,6 +405,45 @@ test('a cut-out dropped on the collage lies there, in every mode', async () => {
   expect((await stickers()).length).toBe(3)
   await button('Undo').tap()
   expect((await stickers()).length).toBe(2)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
+test('the same cut-out is stored and listed only once', async () => {
+  const { context, page, button, stickers } = await openStickers()
+  await button('Custom').tap()
+  const [first, second] = [await picture(page, 'image/png', 1), await picture(page, 'image/png', 2)]
+  // The same pixels in another file: a comment directly before the end
+  const text = Buffer.from('00000008744558746100626364656667f0e1d2c3', 'hex')
+  const data = text.subarray(4, 16)
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE((await import('node:zlib')).crc32(data))
+  const comment = Buffer.concat([text.subarray(0, 16), crc])
+  const again = { ...first, buffer: Buffer.concat([first.buffer.subarray(0, -12), comment, first.buffer.subarray(-12)]) }
+  for (const [index, file] of [first, first, second, again].entries()) {
+    await pick(page, button('Photos'), [file])
+    await expect.poll(async () => (await stickers()).filter(({ href }) => href).length).toBe(index + 1)
+  }
+  const all = (await stickers()).map(({ href }) => href)
+  expect(all).toEqual([all[0], all[0], all[2], all[0]])
+  expect(all[2]).not.toBe(all[0])
+  // Two photos and two cut-outs
+  await expect.poll(() => stored(page)).toEqual([4, 2])
+  await button('Your cut-out 2').waitFor()
+  expect(await button('Your cut-out 3').count()).toBe(0)
+  await button('Recent').tap()
+  await expect.poll(() => page.locator('.choices .sticker').count()).toBe(2)
+
+  // Also in another collage, after the app was closed
+  await page.reload()
+  await pick(page, button('Pick photos'), photos)
+  await button('Layout 1').tap()
+  await button('Share').waitFor()
+  await button('Stickers').tap()
+  await button('Custom').tap()
+  await pick(page, button('Photos'), [second])
+  await expect.poll(async () => (await stickers())[0]?.href).toContain('blob:')
+  expect((await stored(page))[1]).toBe(2)
   expect(page.problems).toEqual([])
   await context.close()
 })
