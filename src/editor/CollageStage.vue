@@ -205,6 +205,8 @@ function addPicked([file]: File[]) {
 
 .selected {
   border: 4px solid var(--ink);
+  /* Keeps the black line visible on a dark photo */
+  box-shadow: inset 0 0 0 1px var(--on-ink);
 }
 
 .space {

@@ -8,6 +8,18 @@ A free, simple collage app for the phone, without watermarks.
 - **Offline:** works without internet after the first visit.
 - **Home screen:** open the app in Safari, tap Share, then "Add to Home Screen".
 
+## What it can do
+
+- **Collages** with 1 to 9 photos, in 22 grids and 9 Polaroid layouts, in five shapes.
+- **Pictures:** move and zoom each photo in its place, replace, swap or remove it.
+- **Frames:** change the layout and the shape, move the lines, set space, edge, round corners and colour. Polaroids can be moved, resized and turned.
+- **Stickers:** 100 stickers, and your own cut-outs from the Photos app.
+- **Undo and redo** for every change.
+- **Save** as a JPEG with 3000 px on the long side, or share it directly.
+- Every collage is kept on the phone and can be changed later.
+
+The collages are stored only in the browser of the phone. Deleting the app or the website data also deletes them, so save finished pictures to your photos.
+
 ## Development
 
 Needs Node 22 or newer.
@@ -20,4 +32,11 @@ Needs Node 22 or newer.
 | `npm run build` | Builds into `dist`. `BASE_PATH` sets the base path, default `/` |
 | `npm run check:browser` | Builds the app and tests it in Chrome. `CHROME_PATH` sets the browser |
 
-What the app does and how it looks: [docs/spec.md](docs/spec.md) and [docs/design.png](docs/design.png).
+- What the app does, how it is built and all decisions: [docs/spec.md](docs/spec.md)
+- How it looks: [docs/design.png](docs/design.png)
+- `main` is published as the real app, every other branch as the preview. See `.github/workflows/publish.yml`.
+
+## Credits
+
+- Stickers: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, [MIT licence](src/stickers/LICENSE.txt)
+- Font: [Hanken Grotesk](https://fontsource.org/fonts/hanken-grotesk), SIL Open Font License 1.1

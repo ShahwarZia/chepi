@@ -11,6 +11,7 @@
     </button>
     <div
       class="handle turn"
+      aria-hidden="true"
       :class="turnCorner"
       @pointerdown.stop="pointerdown"
       @pointermove.stop="pointermove"
@@ -119,7 +120,10 @@ function pointerup(event: PointerEvent) {
   content: '';
   position: absolute;
   inset: calc(-1 * var(--distance));
-  box-shadow: 0 0 0 2px var(--ink);
+  /* The thin second line keeps it visible on dark pictures, and the white one on light ones. */
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 0 3px var(--on-ink);
 }
 
 .selection.light {
@@ -129,7 +133,9 @@ function pointerup(event: PointerEvent) {
 .selection.light::before {
   border: 2px solid var(--on-ink);
   border-radius: var(--radius-handle);
-  box-shadow: none;
+  box-shadow:
+    0 0 0 1px var(--backdrop),
+    inset 0 0 0 1px var(--backdrop);
 }
 
 .handle {

@@ -31,6 +31,7 @@
       :max="part === 'corners' ? MAX_CORNERS * 1000 : MAX_SPACING * 1000"
       step="1"
       :aria-label="t(PARTS[part])"
+      :aria-valuetext="t('style.percent', { value: Math.round(collage.style[part] * 1000) / 10 })"
       :value="Math.round(collage.style[part] * 1000)"
       @input="editor.previewStyle({ [part]: Number(valueOf($event)) / 1000 })"
       @change="editor.endGesture"

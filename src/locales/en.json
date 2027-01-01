@@ -59,13 +59,15 @@
     "pasteCutOut": "Paste cut-out",
     "fromPhotos": "From my photos",
     "deleteSticker": "Delete sticker",
-    "ownSticker": "Your cut-out"
+    "ownSticker": "Your cut-out",
+    "modes": "What to change"
   },
   "style": {
     "space": "Space",
     "edge": "Edge",
     "corners": "Corners",
-    "color": "Colour"
+    "color": "Colour",
+    "percent": "{value} percent"
   },
   "colors": {
     "white": "White",
@@ -101,7 +103,8 @@
     "notShared": "Sharing did not work. Press and hold the picture to save it.",
     "noCutOut": "There is no cut-out to paste. In Photos, hold your finger on a person or an animal and choose Copy.",
     "notPasted": "Nothing was pasted. Please try again, or choose From my photos.",
-    "noTransparency": "This picture has no transparent background. Please choose a cut-out."
+    "noTransparency": "This picture has no transparent background. Please choose a cut-out.",
+    "pictureMissing": "A picture of this collage is missing on your phone. Please replace or remove it."
   },
   "stickerGroups": {
     "party": "Party",

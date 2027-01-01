@@ -1,5 +1,5 @@
 <template>
-  <div class="screen">
+  <main class="screen">
     <ScreenHeader :back-label="t('save.back')" @back="app.screen = 'editor'">
       <h1>{{ t('save.title') }}</h1>
     </ScreenHeader>
@@ -10,7 +10,7 @@
       <p role="status">{{ text }}</p>
       <button v-if="canShare" class="share" @click="share">{{ t('save.share') }}</button>
     </section>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
