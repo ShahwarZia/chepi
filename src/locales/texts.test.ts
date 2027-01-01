@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { STICKERS } from '../stickers/library'
 import en from './en.json'
 
 const sources = import.meta.glob<string>('../**/*.{vue,ts}', { query: '?raw', import: 'default', eager: true })
@@ -15,6 +16,11 @@ test('every text in en.json is used and every used text exists', () => {
   for (const [file, source] of Object.entries(sources)) {
     if (file.endsWith('.test.ts')) continue
     for (const match of source.matchAll(new RegExp(`'((?:${groups})\\.[A-Za-z.]+)'`, 'g'))) used.add(match[1]!)
+  }
+  // The app puts these together from the list of stickers.
+  for (const [group, names] of Object.entries(STICKERS)) {
+    used.add(`stickerGroups.${group}`)
+    for (const name of names) used.add(`stickers.${name}`)
   }
   expect([...used].sort()).toEqual(keysOf(en).sort())
 })

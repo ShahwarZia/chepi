@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { photosOf } from './model/collage'
+import { photosOf, pictureIds } from './model/collage'
 import { dayOf } from './model/day'
 import { PictureUrls } from './photos/PictureUrls'
 import { loadPicture, type StoredCollage } from './storage/database'
@@ -41,9 +41,9 @@ const name = computed(() => {
 
 const urls = new PictureUrls()
 watch(
-  photos,
-  (shown) => {
-    for (const { id } of shown) {
+  () => pictureIds(stored.collage),
+  (ids) => {
+    for (const id of ids) {
       loadPicture(id, large ? 'screen' : 'small')
         .then((jpeg) => jpeg && urls.add(id, jpeg))
         // The place stays grey. Opening the collage shows whether something is wrong.

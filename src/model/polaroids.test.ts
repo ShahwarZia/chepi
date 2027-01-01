@@ -11,7 +11,7 @@ import {
   movePolaroid,
   slotAt,
 } from './collage'
-import { centerOf, type Frame, MAX_SIZE, MIN_SIZE, moveFrame, turn } from './polaroids'
+import { centerOf, type Frame, moveFrame, POLAROID_LIMITS, turn } from './polaroids'
 
 const random = (min: number, max: number) => min + Math.random() * (max - min)
 const CANVAS = canvasSize('4:5')
@@ -60,26 +60,26 @@ describe('moving a frame', () => {
       for (let step = 0; step < 20; step++) {
         const point = () => ({ x: random(-4000, 7000), y: random(-4000, 7000) })
         const angle = Math.random() < 0.3 ? null : random(-180, 180)
-        current = moveFrame(current, canvas, { from: point(), to: point(), scale: random(0, 6), angle })
+        current = moveFrame(current, canvas, { from: point(), to: point(), scale: random(0, 6), angle }, POLAROID_LIMITS)
         expect(current.centerX).toBeGreaterThanOrEqual(0)
         expect(current.centerX).toBeLessThanOrEqual(1)
         expect(current.centerY).toBeGreaterThanOrEqual(0)
         expect(current.centerY).toBeLessThanOrEqual(1)
-        expect(current.size).toBeGreaterThanOrEqual(MIN_SIZE)
-        expect(current.size).toBeLessThanOrEqual(MAX_SIZE)
+        expect(current.size).toBeGreaterThanOrEqual(POLAROID_LIMITS.min)
+        expect(current.size).toBeLessThanOrEqual(POLAROID_LIMITS.max)
         expect(Math.abs(current.angle)).toBeLessThanOrEqual(180)
       }
     }
   })
 
   test('one finger only moves, without straightening', () => {
-    const moved = moveFrame({ ...frame, angle: 2 }, CANVAS, { ...still, to: { x: 1440, y: 1200 } })
+    const moved = moveFrame({ ...frame, angle: 2 }, CANVAS, { ...still, to: { x: 1440, y: 1200 } }, POLAROID_LIMITS)
     expect(moved).toEqual({ centerX: 0.6, centerY: 0.4, size: 0.4, angle: 2 })
-    expect(moveFrame(frame, CANVAS, still)).toBe(frame)
+    expect(moveFrame(frame, CANVAS, still, POLAROID_LIMITS)).toBe(frame)
   })
 
   test('it clicks to straight within 4 degrees, at every quarter turn', () => {
-    const turned = (angle: number) => moveFrame({ ...frame, angle: 0 }, CANVAS, { ...still, angle }).angle
+    const turned = (angle: number) => moveFrame({ ...frame, angle: 0 }, CANVAS, { ...still, angle }, POLAROID_LIMITS).angle
     expect(turned(3.9)).toBe(0)
     expect(turned(-3.9)).toBeCloseTo(0, 9)
     expect(turned(4.1)).toBeCloseTo(4.1, 9)
@@ -89,15 +89,14 @@ describe('moving a frame', () => {
     expect(turned(85.9)).toBeCloseTo(85.9, 9)
   })
 
-  test('the point between the fingers stays there', () => {
-    const from = { x: 1300, y: 1400 }
-    const to = { x: 1000, y: 1700 }
-    const moved = moveFrame(frame, CANVAS, { from, to, scale: 1.5, angle: 30 })
+  test('it grows and turns around its own centre, also if the fingers are far away', () => {
+    const from = { x: 2000, y: 2800 }
+    const gesture = { from, to: { x: 1760, y: 2500 }, scale: 1.5, angle: 30 }
+    const moved = moveFrame(frame, CANVAS, gesture, POLAROID_LIMITS)
     expect(moved.size).toBeCloseTo(0.6, 9)
     expect(moved.angle).toBeCloseTo(40, 9)
-    const expected = turn({ x: to.x - 100 * 1.5, y: to.y + 100 * 1.5 }, to, 30)
-    expect(moved.centerX * CANVAS.width).toBeCloseTo(expected.x, 6)
-    expect(moved.centerY * CANVAS.height).toBeCloseTo(expected.y, 6)
+    expect(moved.centerX).toBeCloseTo(0.4, 9)
+    expect(moved.centerY).toBeCloseTo(0.4, 9)
   })
 })
 

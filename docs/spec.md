@@ -37,6 +37,7 @@
 | `photos` | Opens photos and makes smaller copies |
 | `render` | Draws the collage data as the saved picture, on a canvas |
 | `storage` | Saves and loads collages |
+| `stickers` | The sticker files, their list and their licence |
 | `editor` | Editor screen, modes and gestures. The collage on screen is drawn with SVG |
 | `ui` | Colours and shared pieces |
 | `locales` | `en.json` |
@@ -114,15 +115,15 @@ A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves
 ### 3.6 Frames mode, Polaroids
 
 - One finger moves. Two fingers or the corner handle resize and rotate.
-- Tapping selects a Polaroid and brings it to the front. Two fingers then work anywhere on the canvas.
+- Tapping selects a Polaroid and brings it to the front. Two fingers then work anywhere on the canvas. It grows and turns around its own centre.
 - It clicks to straight within 4 degrees.
 - It may hang over the edge, and that part is cut off when saving. Its centre stays on the canvas.
 
 ### 3.7 Stickers mode
 
-- **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo.
-- **Amount:** about 80, in the groups Party, Love, Nature and Food.
-- **Own stickers:** PNGs with a transparent background.
+- **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo. An iPhone draws them correctly in the saved picture.
+- **Amount:** 100, in the groups Party, Love, Nature, Food and Decoration. The list is in `src/stickers/library.ts`.
+- **Own stickers:** PNGs with a transparent background, stored as PNGs of at most 2000 px on the long side. A picture without transparency gives a message.
 - **Cut-outs:** copied in the Photos app, then added with a **Paste** button. Backup: choose a saved cut-out.
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button.
 
@@ -219,4 +220,4 @@ A new version loads in the background and is used the next time the app starts.
 
 ## 6. Not in version 1
 
-Text, photo editing, AI, pattern or photo backgrounds, decorative sticker packs, "show whole photo" button, second language.
+Text, photo editing, AI, pattern or photo backgrounds, more sticker packs, "show whole photo" button, second language.

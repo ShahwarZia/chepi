@@ -10,9 +10,11 @@ import {
   framePlace,
   moveFrame,
   type Place,
+  POLAROID_LIMITS,
   type Polaroids,
   turn,
 } from './polaroids'
+import { addSticker, moveSticker, type Sticker, type StickerPicture, stickerPlace, stickerToFront } from './stickers'
 
 export const MAX_PHOTOS = 9
 
@@ -32,6 +34,8 @@ export type Collage = {
   slots: (PlacedPhoto | null)[]
   /** Photos that have no place in the current layout. */
   tray: PlacedPhoto[]
+  /** From the back to the front, always above the photos. */
+  stickers: Sticker[]
 }
 
 const START_STYLE: CollageStyle = { gap: 0.02, edge: 0.02, corners: 0, color: '#ffffff' }
@@ -48,23 +52,36 @@ export function createCollage(layoutId: string, arrangement: Arrangement, shape:
     style: START_STYLE,
     slots: Array<null>(placeCount(arrangement)).fill(null),
     tray: [],
+    stickers: [],
   }
 }
 
-/** A collage as an older version has saved it: with `grid`, or without every part of the style. */
-export type OldCollage = Omit<Collage, 'arrangement' | 'style'> & {
+/** A collage as an older version has saved it: with `grid`, or without the newer parts. */
+export type OldCollage = Omit<Collage, 'arrangement' | 'style' | 'stickers'> & {
   arrangement?: Arrangement
   grid?: Grid
   style: Partial<CollageStyle>
+  stickers?: Sticker[]
 }
 
-export function completeCollage({ grid, arrangement = grid, style, ...rest }: OldCollage): Collage {
+export function completeCollage({ grid, arrangement = grid, style, stickers = [], ...rest }: OldCollage): Collage {
   if (!arrangement) throw new Error('A collage has no layout')
-  return { ...rest, arrangement, style: { ...START_STYLE, ...style } }
+  return { ...rest, arrangement, style: { ...START_STYLE, ...style }, stickers }
 }
 
 export function photosOf(collage: Collage): PlacedPhoto[] {
   return collage.slots.filter((slot) => slot !== null)
+}
+
+/** Nothing to keep or to save before there is something in the collage. */
+export function isEmpty(collage: Collage): boolean {
+  return collage.stickers.length === 0 && collage.slots.every((photo) => photo === null)
+}
+
+/** All pictures of the user that belong to a collage. Everything else can be deleted. */
+export function pictureIds({ slots, tray, stickers = [] }: Pick<OldCollage, 'slots' | 'tray' | 'stickers'>): string[] {
+  const photos = [...slots, ...tray].flatMap((photo) => (photo ? [photo.id] : []))
+  return [...photos, ...stickers.flatMap(({ picture }) => (picture.kind === 'own' ? [picture.id] : []))]
 }
 
 /** The place of every photo. In a grid, frame and photo are the same and nothing is turned. */
@@ -198,8 +215,47 @@ export function movePolaroid(collage: Collage, slot: number, gesture: FrameGestu
   const { arrangement, shape } = front
   const frame = arrangement.direction === 'free' ? arrangement.frames[slot] : undefined
   if (arrangement.direction !== 'free' || !frame) return collage
-  const moved = moveFrame(frame, canvasSize(shape), gesture)
+  const moved = moveFrame(frame, canvasSize(shape), gesture, POLAROID_LIMITS)
   if (moved === frame) return front
   const frames = arrangement.frames.map((old, index) => (index === slot ? moved : old))
   return { ...front, arrangement: { ...arrangement, frames } }
+}
+
+function withStickers(collage: Collage, stickers: Sticker[]): Collage {
+  return stickers === collage.stickers ? collage : { ...collage, stickers }
+}
+
+export function stickerPlaces(collage: Collage): Place[] {
+  const canvas = canvasSize(collage.shape)
+  return collage.stickers.map((sticker) => stickerPlace(sticker, canvas))
+}
+
+/** The topmost sticker at a point. A small one can be touched up to `reach` from its centre. */
+export function stickerAt(collage: Collage, point: Point, reach: number): string | null {
+  const places = stickerPlaces(collage)
+  const index = places.findLastIndex(({ frame, photo, angle }) => {
+    const center = centerOf(frame)
+    const width = Math.max(frame.width, reach * 2)
+    const height = Math.max(frame.height, reach * 2)
+    const touched = { x: center.x - width / 2, y: center.y - height / 2, width, height }
+    return contains({ frame: touched, photo, angle }, point)
+  })
+  return collage.stickers[index]?.id ?? null
+}
+
+export function addStickerTo(collage: Collage, id: string, picture: StickerPicture): Collage {
+  return withStickers(collage, addSticker(collage.stickers, id, picture))
+}
+
+export function bringStickerToFront(collage: Collage, id: string): Collage {
+  return withStickers(collage, stickerToFront(collage.stickers, id, canvasSize(collage.shape)))
+}
+
+export function moveStickerIn(collage: Collage, id: string, gesture: FrameGesture): Collage {
+  return withStickers(collage, moveSticker(collage.stickers, id, canvasSize(collage.shape), gesture))
+}
+
+export function removeSticker(collage: Collage, id: string): Collage {
+  const stickers = collage.stickers.filter((sticker) => sticker.id !== id)
+  return stickers.length === collage.stickers.length ? collage : { ...collage, stickers }
 }

@@ -1,5 +1,5 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb'
-import { type Collage, completeCollage, type OldCollage } from '../model/collage'
+import { type Collage, completeCollage, type OldCollage, pictureIds } from '../model/collage'
 import type { OpenedPhoto } from '../photos/openPhoto'
 
 export type StoredCollage = { id: string; changedAt: number; collage: Collage }
@@ -7,7 +7,7 @@ export type PictureSize = 'full' | 'screen' | 'small'
 
 interface ChepiDatabase extends DBSchema {
   collages: { key: string; value: Omit<StoredCollage, 'collage'> & { collage: OldCollage } }
-  /** The JPEG copies of the photos. They are large, so they are stored only once. */
+  /** The copies of the photos and cut-outs. They are large, so they are stored only once. */
   pictures: { key: [photoId: string, size: PictureSize]; value: ArrayBuffer }
 }
 
@@ -75,9 +75,7 @@ export async function deleteCollage(id: string): Promise<void> {
 export async function deleteUnusedPictures(): Promise<void> {
   const transaction = (await database()).transaction(['collages', 'pictures'], 'readwrite')
   const collages = await transaction.objectStore('collages').getAll()
-  const used = new Set(
-    collages.flatMap(({ collage }) => [...collage.slots, ...collage.tray].map((photo) => photo?.id)),
-  )
+  const used = new Set(collages.flatMap(({ collage }) => pictureIds(collage)))
   const pictures = transaction.objectStore('pictures')
   const unused = (await pictures.getAllKeys()).filter(([photoId]) => !used.has(photoId))
   await Promise.all([...unused.map((key) => pictures.delete(key)), transaction.done])

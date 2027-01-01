@@ -5,22 +5,22 @@ import { type FrameGesture, normalAngle } from '../model/polaroids'
 import { useEditorStore } from './editor'
 import { TAP_DISTANCE, toCanvas as toCanvasOf } from './screenPosition'
 
-type Options = {
+type Options<Id> = {
   frame: () => DOMRect | undefined
   collage: () => Collage
   enabled: () => boolean
-  /** Which slot the fingers move. `current` is the choice of the fingers before this one. */
-  pick: (finger: Point, count: number, current: number | null) => number | null
-  /** The fingers start to move the slot. */
-  begin: (slot: number) => void
-  move: (slot: number, gesture: FrameGesture) => void
+  /** What the fingers move. `current` is the choice of the fingers before this one. */
+  pick: (finger: Point, count: number, current: Id | null) => Id | null
+  /** The fingers start to move it. */
+  begin: (id: Id) => void
+  move: (id: Id, gesture: FrameGesture) => void
 }
 
 /** One finger moves something, two fingers also resize and turn it. Positions are in canvas units. */
-export function useFingers({ frame, collage, enabled, pick, begin, move }: Options) {
+export function useFingers<Id extends number | string>({ frame, collage, enabled, pick, begin, move }: Options<Id>) {
   const editor = useEditorStore()
   const fingers = new Map<number, Point>()
-  let slot: number | null = null
+  let target: Id | null = null
   let moving = false
   let suppressClick = false
   let start = { middle: { x: 0, y: 0 }, distance: 0, angle: 0 }
@@ -47,20 +47,20 @@ export function useFingers({ frame, collage, enabled, pick, begin, move }: Optio
     if (event.isPrimary) {
       if (moving) editor.endGesture()
       fingers.clear()
-      slot = null
+      target = null
       moving = false
       suppressClick = false
     }
     if (!enabled() || fingers.size === 2) return
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    slot = pick(toCanvas({ x: event.clientX, y: event.clientY }), fingers.size, slot)
+    target = pick(toCanvas({ x: event.clientX, y: event.clientY }), fingers.size, target)
     restart()
   }
 
   function pointermove(event: PointerEvent) {
     if (!fingers.has(event.pointerId)) return
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (slot === null) return
+    if (target === null) return
     const now = measure()
     if (!moving) {
       const moved = Math.hypot(now.middle.x - start.middle.x, now.middle.y - start.middle.y)
@@ -69,13 +69,13 @@ export function useFingers({ frame, collage, enabled, pick, begin, move }: Optio
       if (Math.max(moved, turned, Math.abs(now.distance - start.distance)) < TAP_DISTANCE) return
       moving = true
       suppressClick = true
-      begin(slot)
+      begin(target)
       // Keeps a mouse connected when it leaves the collage. Fingers always stay connected.
       if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(event.pointerId)
       restart()
       return
     }
-    move(slot, {
+    move(target, {
       from: toCanvas(start.middle),
       to: toCanvas(now.middle),
       scale: start.distance > 0 ? now.distance / start.distance : 1,
@@ -90,7 +90,7 @@ export function useFingers({ frame, collage, enabled, pick, begin, move }: Optio
       return
     }
     if (moving) editor.endGesture()
-    slot = null
+    target = null
     moving = false
   }
 
