@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import StartScreen from './start/StartScreen.vue'
+import StartScreen from './StartScreen.vue'
 </script>
 
 <template>
