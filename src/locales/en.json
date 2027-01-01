@@ -57,6 +57,7 @@
     "importedSticker": "Your cut-out {number}",
     "noImported": "Your own stickers appear here.",
     "custom": "Custom",
+    "deleteFromList": "Delete {name} from this list",
     "recent": "Recent",
     "noRecent": "Stickers you use appear here.",
     "modes": "What to change",
@@ -142,6 +143,7 @@
     "noCutOut": "There is no cut-out to paste. In Photos, hold your finger on a person or an animal and choose Copy.",
     "notPasted": "Nothing was pasted. Please try again, or choose From my photos.",
     "noTransparency": "This picture has no transparent background. Please choose a cut-out.",
+    "stickerNotDeleted": "The sticker could not be deleted. Please try again.",
     "stickersNotLoaded": "Your own stickers could not be loaded. Please close the app and open it again.",
     "pictureMissing": "A picture of this collage is missing on your phone. Please replace or remove it."
   },

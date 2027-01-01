@@ -113,6 +113,27 @@ export async function deleteCollage(id: string): Promise<void> {
 }
 
 /**
+ * Takes a sticker out of Custom. Its picture stays until `deleteUnusedPictures`, because Recent or a collage
+ * may still use it. Older stickers that had no more room go too, otherwise one of them would come back.
+ */
+export async function removeImported(id: string): Promise<void> {
+  const transaction = (await database()).transaction('imported', 'readwrite')
+  const all = await transaction.store.getAll()
+  const kept = latestImported(all).filter((sticker) => sticker.id !== id)
+  const gone = all.filter((sticker) => !kept.includes(sticker))
+  await Promise.all([...gone.map((sticker) => transaction.store.delete(sticker.id)), transaction.done])
+}
+
+/** The same for Recent. */
+export async function removeRecent(key: string): Promise<void> {
+  const transaction = (await database()).transaction('recent', 'readwrite')
+  const all = await transaction.store.getAll()
+  const kept = latestUsed(all).filter((sticker) => sticker.key !== key)
+  const gone = all.filter((sticker) => !kept.includes(sticker))
+  await Promise.all([...gone.map((sticker) => transaction.store.delete(sticker.key)), transaction.done])
+}
+
+/**
  * Shortens the lists of stickers, and deletes all pictures that neither these lists nor a collage use.
  * Only call this while no collage is open: undo could still bring back a photo that the saved collage no
  * longer contains.

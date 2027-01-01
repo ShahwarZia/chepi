@@ -4,7 +4,7 @@ import { i18n } from '../locales/i18n'
 import type { ImportedSticker, RecentSticker } from '../model/stickers'
 import { PictureUrls } from '../photos/PictureUrls'
 import { useAppStore } from '../ui/app'
-import { loadImported, loadPicture, loadRecent } from './database'
+import { loadImported, loadPicture, loadRecent, removeImported, removeRecent } from './database'
 
 /** The stickers that belong to the whole app: imported cut-outs and the last used ones, the newest first. */
 export const useStickerListsStore = defineStore('stickerLists', () => {
@@ -31,5 +31,17 @@ export const useStickerListsStore = defineStore('stickerLists', () => {
     }
   }
 
-  return { imported, recent, load, url: urls.get }
+  /** The two lists are separate: a sticker that is deleted in one stays in the other. */
+  async function remove(removal: Promise<void>) {
+    try {
+      await removal
+    } catch {
+      app.tell(i18n.global.t('messages.stickerNotDeleted'))
+    }
+    await load()
+  }
+  const deleteImported = (id: string) => remove(removeImported(id))
+  const deleteRecent = (key: string) => remove(removeRecent(key))
+
+  return { imported, recent, deleteImported, deleteRecent, load, url: urls.get }
 })

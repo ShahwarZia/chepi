@@ -160,6 +160,7 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
   - A cut-out that was already imported is not stored or listed again. It moves to the front of Custom.
   - Its pictures stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
 - **Recent:** the first group. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here. While Recent is open, tapping a sticker does not move it to the front of the row, so that a second tap hits the same one.
+- **Deleting from the lists:** pressing and holding a sticker in Recent or Custom shows a small ✕ on every sticker in the row. Tapping a ✕ deletes that sticker at once. A tap anywhere else ends it, and in the row it adds nothing. The two lists are separate: a sticker that is deleted in one stays in the other. Collages keep their stickers. The stored picture is deleted when neither a list nor a collage uses it any more. Undo does not bring a sticker back to a list.
   - The list belongs to the whole app, not to one collage.
   - Pictures of own stickers in this list stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
 - **Dragging:** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste.
@@ -321,5 +322,3 @@ In every phase, old saved collages must open unchanged. This is tested.
 ## 6. Not in version 2
 
 Special text styles, moving the background photo, more sticker packs, "show whole photo" button, photo editing, AI, second language.
-
-Planned for later: deleting stickers from Custom.
