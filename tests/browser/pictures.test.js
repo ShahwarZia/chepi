@@ -47,7 +47,7 @@ test('one finger moves, two fingers zoom up to 4x, and the page stays still', as
   expect(moved[0]).toBe(before[0])
   expect(moved[1]).toBeGreaterThan(before[1])
   expect(await button('Photo 1').getAttribute('aria-pressed')).toBe('true')
-  await page.getByText('Drag the photo to move it.').waitFor()
+  await page.getByText('Drag to move, pinch to zoom.').waitFor()
 
   await touch(page, cdp, [[[x - 10, y], [x - 150, y]], [[x + 10, y], [x + 150, y]]])
   const zoomed = await viewBox(0)
@@ -107,9 +107,8 @@ test('every change can be undone and redone, and one drag is one step', async ()
   await button('Frames').tap()
   await button('Shape').tap()
   await step(() => button('9:16').tap())
-  await button('Done').tap()
   await button('Layout').tap()
-  await step(() => button('Layout 1').tap())
+  await step(() => button('3 photos, layout 1').tap())
 
   for (const expected of states.slice(0, -1).reverse()) {
     await button('Undo').tap()

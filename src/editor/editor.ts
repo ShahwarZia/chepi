@@ -25,9 +25,10 @@ import {
   setLayout,
   setShape,
   setStyle,
+  slotsToFill,
   swapPhotos,
 } from '../model/collage'
-import { addStep, changeAllSteps, type History, redo, startHistory, undo } from '../model/history'
+import { addStep, changeAllSteps, changeStepsFrom, type History, redo, startHistory, undo } from '../model/history'
 import type { Line, Segment } from '../model/lines'
 import type { Gesture } from '../model/placement'
 import type { FrameGesture } from '../model/polaroids'
@@ -38,11 +39,16 @@ import { PictureUrls } from '../photos/PictureUrls'
 import { isStorageFull, loadPicture, saveCollage, type StoredCollage } from '../storage/database'
 import { useAppStore } from '../ui/app'
 
-/** `slot` is null for a cut-out, which becomes a sticker. */
-type PhotoJob = { file: Blob; slot: number | null; done: (photo: OpenedPhoto) => void }
+/** `slot` is null for a cut-out, which becomes a sticker, and -1 for a photo that has no place yet. */
+type PhotoJob = {
+  file: Blob
+  slot: number | null
+  /** The collage gets one more photo. */
+  adds: boolean
+  done: (photo: OpenedPhoto) => void
+}
 
 export type Mode = 'pictures' | 'frames' | 'stickers'
-export type FramesPanel = 'layout' | 'shape' | 'style'
 
 /** The open collage, its history and the photos that are still being opened. */
 export const useEditorStore = defineStore('editor', () => {
@@ -57,8 +63,6 @@ export const useEditorStore = defineStore('editor', () => {
   const canRedo = computed(() => (history.value?.future.length ?? 0) > 0)
 
   const mode = ref<Mode>('pictures')
-  /** The open options in Frames mode. The lines can be moved while none are open. */
-  const framesPanel = ref<FramesPanel | null>(null)
   /** Shows that the dragged line has snapped to another one. */
   const guide = shallowRef<Segment | null>(null)
   const swapping = ref(false)
@@ -177,15 +181,26 @@ export const useEditorStore = defineStore('editor', () => {
     }
   }
 
+  /** Pictures of the open collage that are not stored yet. */
+  function unsavedPictures(): Map<string, ArrayBuffer> {
+    return new Map([...unsavedPhotos].map(([photoId, { full }]) => [photoId, full]))
+  }
+
   async function loadFullPhoto(photoId: string): Promise<ArrayBuffer | undefined> {
     return unsavedPhotos.get(photoId)?.full ?? loadPicture(photoId, 'full')
   }
 
   // --- Starting and closing -------------------------------------------------------------------
 
+  /** As many photos as there is room for. A message says so if that is not all of them. */
+  function firstFiles(files: File[], room: number): File[] {
+    const chosen = files.slice(0, Math.max(0, room))
+    if (files.length > chosen.length) app.tell(t('messages.tooMany', { max: MAX_PHOTOS }, chosen.length))
+    return chosen
+  }
+
   function startWithPhotos(files: File[]) {
-    const chosen = files.slice(0, MAX_PHOTOS)
-    if (files.length > MAX_PHOTOS) app.tell(t('messages.tooMany', { max: MAX_PHOTOS }))
+    const chosen = firstFiles(files, MAX_PHOTOS)
     const layout = layoutsFor(chosen.length)[0]
     if (!layout) return
     chosenPhotos.value = chosen.length
@@ -195,6 +210,7 @@ export const useEditorStore = defineStore('editor', () => {
       chosen.map((file, slot) => ({
         file,
         slot,
+        adds: true,
         done: (photo) => changeEverywhere((state) => addPhoto(state, photo, slot)),
       })),
     )
@@ -263,7 +279,6 @@ export const useEditorStore = defineStore('editor', () => {
     progress.value = null
     draft.value = null
     guide.value = null
-    framesPanel.value = null
     gestureStart = null
     history.value = null
     urls.clear()
@@ -280,9 +295,36 @@ export const useEditorStore = defineStore('editor', () => {
   /** For photos that belong to the collage from the start. Undo must not take them away. */
   function changeEverywhere(step: (state: Collage) => Collage) {
     if (!history.value) return
-    history.value = changeAllSteps(history.value, step)
+    const change = onceForEach(step)
+    history.value = changeAllSteps(history.value, change)
+    changeGesture(change)
+  }
+
+  /** Adds something to a step that exists already. Returns the changed step. */
+  function changeSince(first: Collage, step: (state: Collage) => Collage): Collage {
+    if (!history.value) return first
+    const change = onceForEach(step)
+    const isUndone = history.value.future.includes(first)
+    const changed = changeStepsFrom(history.value, first, change)
+    if (changed === history.value) return first
+    history.value = changed
+    if (!isUndone) changeGesture(change)
+    return change(first)
+  }
+
+  function changeGesture(step: (state: Collage) => Collage) {
     if (draft.value) draft.value = step(draft.value)
     if (gestureStart) gestureStart = step(gestureStart)
+  }
+
+  /** The history and a gesture can hold the same state. It has to stay the same object in both. */
+  function onceForEach(step: (state: Collage) => Collage): (state: Collage) => Collage {
+    const results = new Map<Collage, Collage>()
+    return (state) => {
+      const result = results.get(state) ?? step(state)
+      results.set(state, result)
+      return result
+    }
   }
 
   function travel(step: typeof undo) {
@@ -307,8 +349,31 @@ export const useEditorStore = defineStore('editor', () => {
     change((state) => setShape(state, shape))
   }
 
-  function addPhotoFrom(file: File, slot: number) {
-    void openPhotos([{ file, slot, done: (photo) => change((state) => addPhoto(state, photo, slot)) }])
+  /** The first photo goes into `slot`, the others into the other empty ones. All are one undo step. */
+  function addPhotosFrom(files: File[], slot: number) {
+    if (!collage.value) return
+    const { slots, tray } = collage.value
+    const opening = jobs.value.filter(({ adds }) => adds).length
+    const chosen = firstFiles(files, MAX_PHOTOS - slots.filter(Boolean).length - tray.length - opening)
+    if (chosen.length === 0) return
+    const free = slotsToFill(collage.value, slot).filter((other) => !loadingSlots.value.has(other))
+    /** The collage directly after the first photo. The others are added to the same step. */
+    let step: Collage | null = null
+    const add = (photo: OpenedPhoto, target: number) => {
+      const withPhoto = (state: Collage) => addPhoto(state, photo, target)
+      if (step) {
+        step = changeSince(step, withPhoto)
+      } else {
+        change(withPhoto)
+        step = collage.value
+      }
+    }
+    void openPhotos(
+      chosen.map((file, index) => {
+        const target = free[index] ?? -1
+        return { file, slot: target, adds: true, done: (photo) => add(photo, target) }
+      }),
+    )
   }
 
   // --- Pictures mode --------------------------------------------------------------------------
@@ -316,7 +381,6 @@ export const useEditorStore = defineStore('editor', () => {
   function setMode(next: Mode) {
     endGesture()
     select(null)
-    framesPanel.value = null
     mode.value = next
   }
 
@@ -330,6 +394,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   /** A tap on a photo in the tray. A second tap on the same photo cancels. */
   function tapWaiting(photoId: string) {
+    swapping.value = false
     waitingId.value = selectedWaiting.value === photoId ? null : photoId
   }
 
@@ -358,6 +423,7 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function toggleSwap() {
+    waitingId.value = null
     swapping.value = !swapping.value
   }
 
@@ -377,7 +443,7 @@ export const useEditorStore = defineStore('editor', () => {
       if (selectedPhoto.value === oldId) selectedPhoto.value = photo.id
       change((state) => replacePhoto(state, oldId, photo))
     }
-    void openPhotos([{ file, slot, done }])
+    void openPhotos([{ file, slot, adds: false, done }])
   }
 
   // --- Stickers mode --------------------------------------------------------------------------
@@ -392,7 +458,7 @@ export const useEditorStore = defineStore('editor', () => {
   function addOwnSticker(file: Blob) {
     const done = ({ id: pictureId, width, height }: OpenedPhoto) =>
       addSticker({ kind: 'own', id: pictureId, width, height })
-    void openPhotos([{ file, slot: null, done }])
+    void openPhotos([{ file, slot: null, adds: false, done }])
   }
 
   function tapSticker(stickerId: string) {
@@ -474,10 +540,11 @@ export const useEditorStore = defineStore('editor', () => {
     askingToLeave,
     canSave,
     emptySlots,
+    unsavedPictures,
     loadFullPhoto,
     chooseLayout,
     chooseShape,
-    addPhotoFrom,
+    addPhotosFrom,
     canUndo,
     canRedo,
     undoStep,
@@ -509,7 +576,6 @@ export const useEditorStore = defineStore('editor', () => {
     moveSticker,
     dragLine,
     guide,
-    framesPanel,
     previewStyle,
     changeStyle,
     endGesture,

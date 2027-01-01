@@ -18,9 +18,8 @@ async function openPolaroids() {
   await page.goto(REAL)
   await pick(page, button('Pick photos'), photos)
   await button('Layout 4').tap()
-  await button('Save').waitFor()
+  await button('Share').waitFor()
   await button('Frames').tap()
-  await page.getByText('Drag to move. Two fingers resize and turn.').waitFor()
   const canvas = await page.locator('.stage svg').first().boundingBox()
   /** All Polaroids from the back to the front: centre and width in pixels, angle in degrees. */
   const polaroids = () =>
@@ -126,10 +125,10 @@ test('tapping brings to the front, and photos can still be changed', async () =>
   await button('Undo').tap()
   expect((await polaroids()).at(-1).photo).toBe(before[3].photo)
 
-  await button('Style').tap()
-  expect(await page.getByRole('slider').count()).toBe(0)
+  // There are no lines, so there are no borders to change.
+  expect(await button('Borders').count()).toBe(0)
+  await button('Colour').tap()
   await button('Kite red').tap()
-  await button('Done').tap()
 
   await button('Pictures').tap()
   await page.touchscreen.tap(...at({ x: before[0].x - 20, y: before[0].y - 20 }))
@@ -140,9 +139,7 @@ test('tapping brings to the front, and photos can still be changed', async () =>
   // Back to a grid and here again with undo, also with a Polaroid selected
   await button('Frames').tap()
   await page.touchscreen.tap(...at(before[3]))
-  await button('Layout').tap()
-  await button('Layout 1').tap()
-  await button('Done').tap()
+  await button('4 photos, layout 1').tap()
   expect(await polaroids()).toEqual([])
   await button('Undo').tap()
   expect((await polaroids()).length).toBe(4)

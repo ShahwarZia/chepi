@@ -1,10 +1,5 @@
 import { shallowReactive } from 'vue'
-
-/** Photos are stored as JPEGs, cut-outs as PNGs. The first byte tells them apart. */
-export function toBlob(picture: ArrayBuffer): Blob {
-  const isPng = new Uint8Array(picture, 0, 1)[0] === 0x89
-  return new Blob([picture], { type: isPng ? 'image/png' : 'image/jpeg' })
-}
+import { toBlob } from './toBlob'
 
 /** Gives pictures an address that the page can show, and frees the memory afterwards. */
 export class PictureUrls {

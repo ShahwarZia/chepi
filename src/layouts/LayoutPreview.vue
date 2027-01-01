@@ -16,16 +16,19 @@
 import { computed } from 'vue'
 import { canvasSize, type Shape } from '../model/canvas'
 import { arrange, type Arrangement } from '../model/collage'
+import type { GridSpacing } from '../model/grid'
 import { centerOf } from '../model/polaroids'
 import PolaroidPaper from '../ui/PolaroidPaper.vue'
 
-const { arrangement, shape } = defineProps<{ arrangement: Arrangement; shape: Shape }>()
-
 // Wider lines than in a collage, otherwise they are hard to see at this size.
-const SPACING = { gap: 0.05, edge: 0.05 }
+const {
+  arrangement,
+  shape,
+  spacing = { gap: 0.05, edge: 0.05 },
+} = defineProps<{ arrangement: Arrangement; shape: Shape; spacing?: GridSpacing }>()
 
 const size = computed(() => canvasSize(shape))
-const places = computed(() => arrange(arrangement, SPACING, size.value))
+const places = computed(() => arrange(arrangement, spacing, size.value))
 const isFree = computed(() => arrangement.direction === 'free')
 </script>
 

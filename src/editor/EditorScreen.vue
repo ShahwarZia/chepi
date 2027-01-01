@@ -9,12 +9,13 @@
           <AppIcon name="redo" />
         </button>
       </div>
-      <!-- The placeholder keeps undo and redo in their place while there is nothing to save. -->
-      <button class="main-button" :class="{ hidden: !editor.canSave }" @click="save">
-        {{ t('editor.save') }}
+      <!-- Keeps its place while there is nothing to share, so that undo and redo stay in the middle. -->
+      <button class="icon-button" :class="{ hidden: !editor.canSave }" :aria-label="t('editor.share')" @click="askOrShare">
+        <AppIcon name="share" />
       </button>
     </ScreenHeader>
     <CollageStage :collage="editor.collage" />
+    <PhotoStrip v-if="editor.progress || editor.collage.tray.length > 0" :photos="editor.collage.tray" />
     <div class="modes" role="group" :aria-label="t('editor.modes')">
       <button :aria-pressed="editor.mode === 'pictures'" @click="editor.setMode('pictures')">
         {{ t('editor.pictures') }}
@@ -36,7 +37,7 @@
       :title="t('editor.emptyQuestion', editor.emptySlots)"
       @close="askingAboutEmpty = false"
     >
-      <button class="main" @click="app.screen = 'save'">{{ t('editor.saveAnyway') }}</button>
+      <button class="main" @click="share">{{ t('editor.saveAnyway') }}</button>
       <button @click="askingAboutEmpty = false">{{ t('editor.goBack') }}</button>
     </BottomSheet>
     <BottomSheet
@@ -60,18 +61,33 @@ import ScreenHeader from '../ui/ScreenHeader.vue'
 import CollageStage from './CollageStage.vue'
 import { useEditorStore } from './editor'
 import FramesTools from './FramesTools.vue'
+import PhotoStrip from './PhotoStrip.vue'
+import { canShare, isClosedMenu, usePictureStore } from './picture'
 import PicturesTools from './PicturesTools.vue'
 import StickersTools from './StickersTools.vue'
 
 const { t } = useI18n()
 const app = useAppStore()
 const editor = useEditorStore()
+const picture = usePictureStore()
 
 const askingAboutEmpty = ref(false)
 
-function save() {
+function askOrShare() {
   if (editor.emptySlots > 0) askingAboutEmpty.value = true
-  else app.screen = 'save'
+  else void share()
+}
+
+/** Nothing may come before the share menu: iOS only opens it directly after the tap. */
+async function share() {
+  askingAboutEmpty.value = false
+  const { file } = picture
+  try {
+    if (canShare(file)) await navigator.share({ files: [file] })
+    else app.screen = 'save'
+  } catch (error) {
+    if (!isClosedMenu(error)) app.screen = 'save'
+  }
 }
 </script>
 
@@ -101,7 +117,7 @@ function save() {
 
 .modes button {
   flex: 1;
-  height: 56px;
+  height: 52px;
   font-weight: var(--semibold);
 }
 
@@ -111,10 +127,9 @@ function save() {
 }
 
 .panel {
-  --bottom: max(var(--safe-bottom), 16px);
   flex: none;
-  height: calc(198px + var(--bottom));
-  padding: 20px 16px var(--bottom);
+  height: calc(148px + var(--safe-bottom));
+  padding: 12px 0 var(--safe-bottom);
   display: flex;
   flex-direction: column;
   justify-content: space-between;

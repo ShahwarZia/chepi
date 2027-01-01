@@ -163,6 +163,12 @@ export function addPhoto(collage: Collage, photo: Photo, slot: number): Collage 
   return target === -1 ? { ...collage, tray: [...collage.tray, placed] } : withSlot(collage, target, placed)
 }
 
+/** The empty slots for several new photos: the one that was tapped, then the others in reading order. */
+export function slotsToFill(collage: Collage, tapped: number): number[] {
+  const empty = collage.slots.flatMap((photo, slot) => (photo ? [] : [slot]))
+  return [tapped, ...empty.filter((slot) => slot !== tapped)]
+}
+
 /** Puts a new photo in the place of `oldId`, also if that one has moved to another slot. */
 export function replacePhoto(collage: Collage, oldId: string, photo: Photo): Collage {
   const slot = collage.slots.findIndex((old) => old?.id === oldId)

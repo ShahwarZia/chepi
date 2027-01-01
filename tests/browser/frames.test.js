@@ -18,9 +18,8 @@ async function openFrames(layout) {
   await page.goto(REAL)
   await pick(page, button('Pick photos'), photos)
   await button(layout).tap()
-  await button('Save').waitFor()
+  await button('Share').waitFor()
   await button('Frames').tap()
-  await page.getByText('Drag a line to change the sizes.').waitFor()
   /** The places of the photos on the screen, in pixels from the corner of the collage. */
   const places = () =>
     page.evaluate(() => {
@@ -37,13 +36,13 @@ async function openFrames(layout) {
     const point = ([x, y]) => [frame.x + x, frame.y + y]
     return touch(page, cdp, [[point(from), point(to)]], options)
   }
-  return { ...phone, button, places, drag }
+  return { ...phone, button, places, drag, width: frame.width }
 }
 
 const middleBetween = (a, b) => (a + b) / 2
 
 test('a line changes only its row, the line between rows changes all', async () => {
-  const { context, page, places, drag, button } = await openFrames('Layout 1')
+  const { context, page, places, drag, button, width } = await openFrames('Layout 1')
   const before = await places()
   const upright = middleBetween(before[0].right, before[1].left)
 
@@ -71,7 +70,7 @@ test('a line changes only its row, the line between rows changes all', async () 
   // No photo gets smaller than 15 percent of the short side.
   await drag([upright, before[0].top + 20], [0, before[0].top + 20])
   const [smallest] = await places()
-  expect((smallest.right - smallest.left) / 336).toBeCloseTo(0.15, 2)
+  expect((smallest.right - smallest.left) / width).toBeCloseTo(0.15, 2)
   expect(page.problems).toEqual([])
   await context.close()
 })
@@ -98,7 +97,7 @@ test('a line snaps within 5 px and shows a guide, a larger gap stays', async () 
   await send('touchStart', from)
   const gaps = []
   let guideAt = null
-  for (let x = from - 1; x > upper - 2 && guideAt === null; x--) {
+  for (let x = from - 1; x > upper - 12 && guideAt === null; x--) {
     await send('touchMove', x)
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
     if ((await page.locator('.guide').count()) > 0) guideAt = await line()
@@ -119,15 +118,15 @@ test('a line snaps within 5 px and shows a guide, a larger gap stays', async () 
 })
 
 test('style: one slider drag is one step, colours, and the limits keep room for the photos', async () => {
-  const { context, page, cdp, button, places } = await openFrames('Layout 1')
+  const { context, page, cdp, button, places, width } = await openFrames('Layout 1')
   const before = await places()
-  await button('Style').tap()
-  const slider = await page.getByRole('slider', { name: 'Space' }).boundingBox()
+  await button('Borders').tap()
+  const slider = await page.getByRole('slider', { name: 'Between' }).boundingBox()
   const y = slider.y + slider.height / 2
-  const thumb = slider.x + 14 + (slider.width - 28) / 3
+  const thumb = slider.x + 13 + (slider.width - 26) / 3
   await touch(page, cdp, [[[thumb, y], [slider.x + slider.width, y]]])
   const wide = await places()
-  expect((wide[1].left - wide[0].right) / 336).toBeCloseTo(0.06, 2)
+  expect((wide[1].left - wide[0].right) / width).toBeCloseTo(0.06, 2)
   expect(wide[0].left).toBeCloseTo(before[0].left, 1)
   await button('Undo').tap()
   expect(await places()).toEqual(before)
@@ -142,7 +141,7 @@ test('style: one slider drag is one step, colours, and the limits keep room for 
   expect(await background()).toBe('#123456')
   await button('Undo').tap()
   expect(await background()).toBe('#b93a58')
-  await button('Corners').tap()
+  await button('Borders').tap()
   await page.getByRole('slider', { name: 'Corners' }).fill('100')
   // What a screen reader says instead of the raw number
   expect(await page.getByRole('slider', { name: 'Corners' }).getAttribute('aria-valuetext')).toBe('10 percent')
@@ -175,14 +174,12 @@ test('without space between the photos the background does not shine through', a
   await page.goto(REAL)
   await pick(page, button('Pick photos'), files)
   await button('Layout 1').tap()
-  await button('Save').waitFor()
+  await button('Share').waitFor()
   await button('Frames').tap()
-  await button('Style').tap()
-  for (const part of ['Space', 'Edge']) {
-    await button(part).tap()
+  await button('Borders').tap()
+  for (const part of ['Between', 'Outside']) {
     await page.getByRole('slider', { name: part }).fill('0')
   }
-  await button('Done').tap()
   const frame = await page.locator('.stage svg').first().boundingBox()
   const [x, y] = [frame.x + frame.width / 2, frame.y + frame.height / 2]
   // Odd distances, so that the photos meet somewhere between two pixels

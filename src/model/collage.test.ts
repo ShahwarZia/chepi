@@ -14,6 +14,7 @@ import {
   setLayout,
   setShape,
   setStyle,
+  slotsToFill,
   swapPhotos,
 } from './collage'
 
@@ -103,4 +104,27 @@ test('changes that change nothing return the same collage', () => {
   expect(removePhoto(empty, 0)).toBe(empty)
   const point = { x: 300, y: 300 }
   expect(movePhotoInSlot(full, 0, { from: point, to: point, scale: 1 })).toBe(full)
+})
+
+test('several photos go into the tapped slot first, then into the other empty ones in order', () => {
+  const two = addPhoto(empty, photo('x'), 1)
+  expect(slotsToFill(two, 3)).toEqual([3, 0, 2, 4])
+})
+
+test('a collage from version 1 opens exactly as it was saved', () => {
+  const placed = { id: 'a', width: 3000, height: 2000, centerX: 0.4, centerY: 0.5, zoom: 1.5 }
+  const frame = { centerX: 0.3, centerY: 0.3, size: 0.55, angle: -7 }
+  const saved: Collage = {
+    shape: '3:2',
+    layoutId: 'polaroids-2',
+    arrangement: { direction: 'free', frames: [frame, { ...frame, centerX: 0.7, angle: 6 }], order: [1, 0] },
+    style: { gap: 0.03, edge: 0, corners: 0.05, color: '#123456' },
+    slots: [placed, null],
+    tray: [{ ...placed, id: 'b' }],
+    stickers: [
+      { id: 's', picture: { kind: 'library', name: 'balloon' }, centerX: 0.5, centerY: 0.5, size: 0.22, angle: 0 },
+      { id: 't', picture: { kind: 'own', id: 'c', width: 600, height: 300 }, centerX: 0.2, centerY: 0.5, size: 0.5, angle: 30 },
+    ],
+  }
+  expect(completeCollage(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
 })

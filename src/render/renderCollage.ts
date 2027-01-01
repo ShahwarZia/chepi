@@ -1,10 +1,9 @@
 import { canvasSize } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
 import { visibleRect } from '../model/placement'
-import { toBlob } from '../photos/PictureUrls'
-import { stickerUrl } from '../stickers/library'
 import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
-import type { StickerPicture } from '../model/stickers'
+import type { Sticker } from '../model/stickers'
+import { toBlob } from '../photos/toBlob'
 
 const QUALITY = 0.92
 
@@ -28,27 +27,23 @@ function drawPaper(context: OffscreenCanvasRenderingContext2D, { frame, angle }:
   context.shadowColor = 'transparent'
 }
 
-async function openSticker(
-  picture: StickerPicture,
-  loadPhoto: (photoId: string) => Promise<ArrayBuffer | undefined>,
-): Promise<CanvasImageSource> {
-  if (picture.kind === 'own') {
-    const png = await loadPhoto(picture.id)
-    if (!png) throw new Error('A sticker is missing')
-    return createImageBitmap(toBlob(png))
-  }
-  // Browsers open an SVG only through an image element.
-  const image = new Image()
-  image.src = stickerUrl(picture.name)
-  await image.decode()
-  return image
+/** Where the pictures come from. The collage itself only has their names. */
+export type Sources = {
+  /** A photo or an own sticker, in full size */
+  load: (pictureId: string) => Promise<ArrayBuffer | undefined>
+  /** A sticker from the library. Only the page can open these, not a worker. */
+  librarySticker: (sticker: Sticker) => Promise<CanvasImageSource>
+}
+
+async function openSticker(sticker: Sticker, { load, librarySticker }: Sources): Promise<CanvasImageSource> {
+  if (sticker.picture.kind === 'library') return librarySticker(sticker)
+  const png = await load(sticker.picture.id)
+  if (!png) throw new Error('A sticker is missing')
+  return createImageBitmap(toBlob(png))
 }
 
 /** Draws the collage in full size. The screen uses the same data, so both look the same. */
-export async function renderCollage(
-  collage: Collage,
-  loadPhoto: (photoId: string) => Promise<ArrayBuffer | undefined>,
-): Promise<Blob> {
+export async function renderCollage(collage: Collage, sources: Sources): Promise<Blob> {
   const { width, height } = canvasSize(collage.shape)
   const canvas = new OffscreenCanvas(width, height)
   const context = canvas.getContext('2d')
@@ -65,7 +60,7 @@ export async function renderCollage(
     // An empty Polaroid is left out completely, like an empty place in a grid.
     if (!photo || !place) continue
     const rect = place.photo
-    const jpeg = await loadPhoto(photo.id)
+    const jpeg = await sources.load(photo.id)
     // Better no picture than one with a hole in it.
     if (!jpeg) throw new Error('A photo is missing')
     const bitmap = await createImageBitmap(toBlob(jpeg))
@@ -102,10 +97,10 @@ export async function renderCollage(
   }
 
   const stickers = stickerPlaces(collage)
-  for (const [index, { picture }] of collage.stickers.entries()) {
+  for (const [index, sticker] of collage.stickers.entries()) {
     const place = stickers[index]!
     const { x, y, width, height } = place.frame
-    const image = await openSticker(picture, loadPhoto)
+    const image = await openSticker(sticker, sources)
     context.save()
     turnCanvas(context, place)
     context.drawImage(image, x, y, width, height)
