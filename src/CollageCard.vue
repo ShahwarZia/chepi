@@ -65,6 +65,8 @@ article {
 
 .picture {
   height: 136px;
+  /* Safari does not work out the width of the card from the height and the ratio. */
+  width: calc(136px * var(--ratio));
 }
 
 .text {

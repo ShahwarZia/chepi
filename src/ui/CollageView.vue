@@ -1,5 +1,5 @@
 <template>
-  <div class="view" :style="{ aspectRatio: `${size.width} / ${size.height}` }">
+  <div class="view" :style="{ '--ratio': size.width / size.height }">
     <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
       <rect :width="size.width" :height="size.height" :fill="hasBackground ? 'none' : collage.style.color" />
       <g v-for="{ slot, rect, place, viewBox, photo } in polaroids" :key="slot" :transform="turned(place)">
@@ -122,19 +122,20 @@ function turned({ frame, angle }: Place): string {
 <style scoped>
 .view {
   position: relative;
+  aspect-ratio: var(--ratio);
   isolation: isolate;
 }
 
+/* Outside the flow: Safari would otherwise use the 300 px that every SVG without a size has. */
 .view > svg {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
 
 /* A layer of its own. A pattern has thousands of shapes, which must not be drawn again for every move. */
 .background {
-  position: absolute;
-  inset: 0;
   z-index: -1;
   will-change: transform;
 }
