@@ -1,5 +1,5 @@
 <template>
-  <div class="stage" v-on="gestures" @click="editor.select(null)" @click.capture="endDrag">
+  <div class="stage" v-on="gestures[editor.mode]" @click="editor.select(null)" @click.capture="endDrag">
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
       <template v-for="({ photo, style }, slot) in places" :key="slot">
@@ -17,6 +17,7 @@
           @click.stop="tap(slot)"
         />
       </template>
+      <GridLines v-if="editor.mode === 'frames' && editor.framesPanel === null" :collage />
       <div ref="frame" class="measure" />
     </CanvasFrame>
     <PhotoInput ref="input" @click.stop @pick="addPicked" />
@@ -27,12 +28,14 @@
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { canvasSize } from '../model/canvas'
-import { type Collage, collageRects } from '../model/collage'
+import { type Collage, collageRects, cornerRadius } from '../model/collage'
 import PhotoInput from '../photos/PhotoInput.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import CanvasFrame from '../ui/CanvasFrame.vue'
 import CollageView from '../ui/CollageView.vue'
 import { useEditorStore } from './editor'
+import GridLines from './GridLines.vue'
+import { useLineDrag } from './useLineDrag'
 import { usePhotoGestures } from './usePhotoGestures'
 
 const { collage } = defineProps<{ collage: Collage }>()
@@ -41,23 +44,37 @@ const editor = useEditorStore()
 
 const places = computed(() => {
   const size = canvasSize(collage.shape)
-  return collageRects(collage).map((rect, index) => ({
-    photo: collage.slots[index] ?? null,
-    style: {
-      left: `${(rect.x / size.width) * 100}%`,
-      top: `${(rect.y / size.height) * 100}%`,
-      width: `${(rect.width / size.width) * 100}%`,
-      height: `${(rect.height / size.height) * 100}%`,
-    },
-  }))
+  return collageRects(collage).map((rect, index) => {
+    const radius = cornerRadius(collage, rect)
+    return {
+      photo: collage.slots[index] ?? null,
+      style: {
+        left: `${(rect.x / size.width) * 100}%`,
+        top: `${(rect.y / size.height) * 100}%`,
+        width: `${(rect.width / size.width) * 100}%`,
+        height: `${(rect.height / size.height) * 100}%`,
+        borderRadius: `${(radius / rect.width) * 100}% / ${(radius / rect.height) * 100}%`,
+      },
+    }
+  })
 })
 
 const frame = useTemplateRef('frame')
-const { clickCapture: endDrag, ...gestures } = usePhotoGestures({
-  frame: () => frame.value?.getBoundingClientRect(),
-  collage: () => collage,
+const area = { frame: () => frame.value?.getBoundingClientRect(), collage: () => collage }
+const { clickCapture: endPhoto, ...moveAPhoto } = usePhotoGestures({
+  ...area,
   enabled: () => editor.mode === 'pictures',
 })
+const { clickCapture: endLine, ...moveALine } = useLineDrag({
+  ...area,
+  enabled: () => editor.mode === 'frames' && editor.framesPanel === null,
+})
+const gestures = { pictures: moveAPhoto, frames: moveALine }
+
+function endDrag(event: MouseEvent) {
+  if (editor.mode === 'pictures') endPhoto(event)
+  else endLine(event)
+}
 
 const input = useTemplateRef('input')
 let slotToFill = 0

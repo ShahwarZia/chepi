@@ -13,7 +13,11 @@
   --paper: #ffffff;
   --backdrop: rgb(31 29 25 / 40%);
 
+  /* Marks the free colour picker */
+  --rainbow: #e2483d, #f8d34b, #4fae6a, #3f86d6, #a45bc4, #e2483d;
+
   --radius-tiny: 4px;
+  --radius-handle: 6px;
   --radius-small: 12px;
   --radius-button: 16px;
 

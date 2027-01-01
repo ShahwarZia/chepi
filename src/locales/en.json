@@ -51,7 +51,26 @@
     "hintWaiting": "Tap its new place",
     "emptyQuestion": "{n} place is still empty. | {n} places are still empty.",
     "saveAnyway": "Save anyway",
-    "goBack": "Go back"
+    "goBack": "Go back",
+    "style": "Style",
+    "hintLines": "Drag a line to change the sizes."
+  },
+  "style": {
+    "space": "Space",
+    "edge": "Edge",
+    "corners": "Corners",
+    "color": "Colour"
+  },
+  "colors": {
+    "white": "White",
+    "cream": "Cream",
+    "warmGrey": "Warm grey",
+    "black": "Black",
+    "blush": "Blush",
+    "kiteRed": "Kite red",
+    "sage": "Sage",
+    "nightBlue": "Night blue",
+    "own": "Own colour"
   },
   "save": {
     "title": "Your collage",

@@ -116,7 +116,7 @@ test('a waiting photo swaps with a photo or fills an empty slot, in one undo ste
   const state = () =>
     page.evaluate(() => [
       [...document.querySelectorAll('.stage svg > *:not(:first-child)')]
-        .filter((place) => place.matches('svg, .empty'))
+        .filter((place) => place.matches('g, .empty'))
         .map((place) => place.querySelector('image')?.getAttribute('href') ?? null),
       [...document.querySelectorAll('.tray img')].map((image) => image.src),
     ])

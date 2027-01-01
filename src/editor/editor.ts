@@ -6,8 +6,10 @@ import type { Shape } from '../model/canvas'
 import {
   addPhoto,
   type Collage,
+  type CollageStyle,
   createCollage,
   MAX_PHOTOS,
+  moveCollageLine,
   movePhotoInSlot,
   photosOf,
   placeWaitingPhoto,
@@ -15,9 +17,11 @@ import {
   replacePhoto,
   setLayout,
   setShape,
+  setStyle,
   swapPhotos,
 } from '../model/collage'
 import { addStep, changeAllSteps, type History, redo, startHistory, undo } from '../model/history'
+import type { Line, Segment } from '../model/lines'
 import type { Gesture } from '../model/placement'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
@@ -27,6 +31,7 @@ import { useAppStore } from '../ui/app'
 type PhotoJob = { file: File; slot: number; done: (photo: OpenedPhoto) => void }
 
 export type Mode = 'pictures' | 'frames'
+export type FramesPanel = 'layout' | 'shape' | 'style'
 
 /** The open collage, its history and the photos that are still being opened. */
 export const useEditorStore = defineStore('editor', () => {
@@ -34,13 +39,17 @@ export const useEditorStore = defineStore('editor', () => {
   const { t } = i18n.global
 
   const history = shallowRef<History<Collage> | null>(null)
-  /** The collage while fingers move a photo. It becomes one step when they leave the screen. */
+  /** The collage while a finger moves something. It becomes one step when the finger leaves. */
   const draft = shallowRef<Collage | null>(null)
   const collage = computed(() => draft.value ?? history.value?.present ?? null)
   const canUndo = computed(() => (history.value?.past.length ?? 0) > 0)
   const canRedo = computed(() => (history.value?.future.length ?? 0) > 0)
 
   const mode = ref<Mode>('pictures')
+  /** The open options in Frames mode. The lines can be moved while none are open. */
+  const framesPanel = ref<FramesPanel | null>(null)
+  /** Shows that the dragged line has snapped to another one. */
+  const guide = shallowRef<Segment | null>(null)
   const swapping = ref(false)
   // The photo, not its slot: after swap, undo or a new layout the same photo is still selected.
   const selectedPhoto = ref<string | null>(null)
@@ -224,6 +233,8 @@ export const useEditorStore = defineStore('editor', () => {
     jobs.value = []
     progress.value = null
     draft.value = null
+    guide.value = null
+    framesPanel.value = null
     gestureStart = null
     history.value = null
     urls.clear()
@@ -276,6 +287,7 @@ export const useEditorStore = defineStore('editor', () => {
   function setMode(next: Mode) {
     endGesture()
     select(null)
+    framesPanel.value = null
     mode.value = next
   }
 
@@ -342,8 +354,26 @@ export const useEditorStore = defineStore('editor', () => {
     if (gestureStart) draft.value = movePhotoInSlot(gestureStart, slot, fingers)
   }
 
+  function dragLine(line: Line, position: number, snapDistance: number) {
+    if (!gestureStart) return
+    const moved = moveCollageLine(gestureStart, line, position, snapDistance)
+    draft.value = moved.collage
+    guide.value = moved.guide
+  }
+
+  /** While a slider or the colour picker moves. `endGesture` makes it one step. */
+  function previewStyle(style: Partial<CollageStyle>) {
+    gestureStart ??= collage.value
+    if (gestureStart) draft.value = setStyle(gestureStart, style)
+  }
+
+  function changeStyle(style: Partial<CollageStyle>) {
+    change((state) => setStyle(state, style))
+  }
+
   function endGesture() {
     gestureStart = null
+    guide.value = null
     if (history.value && draft.value) history.value = addStep(history.value, draft.value)
     draft.value = null
   }
@@ -384,6 +414,11 @@ export const useEditorStore = defineStore('editor', () => {
     replaceSelected,
     startGesture,
     gesture,
+    dragLine,
+    guide,
+    framesPanel,
+    previewStyle,
+    changeStyle,
     endGesture,
   }
 })

@@ -1,5 +1,5 @@
 import { canvasSize } from '../model/canvas'
-import { type Collage, collageRects } from '../model/collage'
+import { type Collage, collageRects, cornerRadius } from '../model/collage'
 import { visibleRect } from '../model/placement'
 
 const QUALITY = 0.92
@@ -29,6 +29,15 @@ export async function renderCollage(
     // Whole pixels, so that the edges between photo and line are sharp.
     const left = Math.round(rect.x)
     const top = Math.round(rect.y)
+    const right = Math.round(rect.x + rect.width)
+    const bottom = Math.round(rect.y + rect.height)
+    const radius = cornerRadius(collage, rect)
+    context.save()
+    if (radius > 0) {
+      context.beginPath()
+      context.roundRect(left, top, right - left, bottom - top, radius)
+      context.clip()
+    }
     context.drawImage(
       bitmap,
       visible.x * bitmap.width,
@@ -37,9 +46,10 @@ export async function renderCollage(
       visible.height * bitmap.height,
       left,
       top,
-      Math.round(rect.x + rect.width) - left,
-      Math.round(rect.y + rect.height) - top,
+      right - left,
+      bottom - top,
     )
+    context.restore()
     bitmap.close()
   }
   return canvas.convertToBlob({ type: 'image/jpeg', quality: QUALITY })

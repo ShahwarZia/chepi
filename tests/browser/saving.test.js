@@ -111,6 +111,28 @@ test.each([
   await context.close()
 })
 
+test.each([
+  ['wide lines, round corners', { Space: 60, Edge: 40, Corners: 100 }],
+  ['no lines at all', { Space: 0, Edge: 0, Corners: 0 }],
+])('borders have the same proportions in the saved picture: %s', async (name, values) => {
+  const { context, page, button } = await openCollage(5, { scale: 2 })
+  await button('Frames').tap()
+  await button('Style').tap()
+  await button('Colour').tap()
+  await button('Kite red').tap()
+  for (const [part, value] of Object.entries(values)) {
+    await button(part).tap()
+    await page.getByRole('slider', { name: part }).fill(String(value))
+  }
+  const screen = await onScreen(page)
+  await button('Save').tap()
+  const same = await difference(page, screen, await savedPicture(page))
+  console.log(`${name}: ${same.toFixed(2)}`)
+  expect(same).toBeLessThan(2)
+  expect(page.problems).toEqual([])
+  await context.close()
+})
+
 test('a collage is complete after closing and opening the app', async () => {
   const { context, page, cdp, button } = await openCollage(5)
   await button('Frames').tap()
