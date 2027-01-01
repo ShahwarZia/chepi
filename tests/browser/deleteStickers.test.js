@@ -61,8 +61,23 @@ async function openWithCutOuts() {
 test('hold to delete: in Custom and Recent separately, and collages keep their stickers', async () => {
   const { context, page, button, tiles, crosses, hold, sources, inCollage } = await openWithCutOuts()
   const before = await sources()
+  const wobbling = () =>
+    page.locator('.choices').evaluate((row) =>
+      row.getAnimations({ subtree: true }).map(({ effect }) => effect.target.tagName),
+    )
+  expect(await wobbling()).toEqual([])
+  await page.evaluate(() => {
+    window.vibrations = 0
+    navigator.vibrate = () => ++window.vibrations > 0
+  })
   await hold(tiles.nth(1))
   await expect.poll(() => crosses.count()).toBe(3)
+  expect(await page.evaluate(() => window.vibrations)).toBe(1)
+  // Only the pictures, not the buttons to delete them
+  expect(await wobbling()).toEqual(['IMG', 'IMG', 'IMG'])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await wobbling()).toEqual([])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   // Holding adds nothing, and lifting the finger does not end it.
   expect(await inCollage()).toBe(3)
   await crosses.nth(1).tap()
@@ -72,6 +87,7 @@ test('hold to delete: in Custom and Recent separately, and collages keep their s
   // A tap on a sticker only ends it.
   await tiles.first().tap()
   expect(await crosses.count()).toBe(0)
+  expect(await wobbling()).toEqual([])
   expect(await inCollage()).toBe(3)
   await tiles.first().tap()
   await expect.poll(inCollage).toBe(4)

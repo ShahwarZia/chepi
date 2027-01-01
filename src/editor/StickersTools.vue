@@ -100,6 +100,10 @@ const deleting = ref(false)
 let held = false
 
 function hold() {
+  // Some phones report the same touch twice.
+  if (held) return
+  // Only Android can do this. Safari has no vibration for web apps.
+  if ('vibrate' in navigator) navigator.vibrate(15)
   deleting.value = true
   held = true
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="tile">
+  <div class="tile" :class="{ deleting }">
     <button
       class="sticker"
       :aria-label="label"
@@ -81,6 +81,28 @@ img {
   object-fit: contain;
   display: block;
   pointer-events: none;
+}
+
+/* Like the home screen of a phone: only the picture moves, the button to delete it stands still. */
+@media (prefers-reduced-motion: no-preference) {
+  .deleting img {
+    animation: wobble 0.14s ease-in-out infinite alternate;
+  }
+
+  /* Neighbours do not move together. */
+  .deleting:nth-child(even) img {
+    animation-duration: 0.16s;
+    animation-delay: -0.08s;
+  }
+}
+
+@keyframes wobble {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
 }
 
 /* Only the corner: a tap on the middle of the sticker must not delete it. */
