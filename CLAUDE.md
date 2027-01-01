@@ -38,6 +38,7 @@ When the owner says you work unattended, nobody answers for hours.
 ## Code
 
 - Vue 3 with `<script setup lang="ts">`, strict TypeScript, no `any`.
+- Order inside every Vue file: `<template>`, then `<script>`, then `<style>`.
 - Only the libraries listed in the spec. Ask for any other.
 - `src/model` knows nothing about Vue or the browser. All collage rules live there and have tests.
 - The screen and the saved picture are both drawn from the same collage data. Never store pixels of the screen. Use fractions of the canvas.

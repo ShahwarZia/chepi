@@ -1,11 +1,3 @@
-<script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { useAppStore } from './app'
-
-const { t } = useI18n()
-const app = useAppStore()
-</script>
-
 <template>
   <div class="place" role="status">
     <div v-if="app.messages[0]" class="message">
@@ -14,6 +6,14 @@ const app = useAppStore()
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { useAppStore } from './app'
+
+const { t } = useI18n()
+const app = useAppStore()
+</script>
 
 <style scoped>
 .place {

@@ -1,10 +1,3 @@
-<script setup lang="ts">
-import { SHAPES, type Shape } from '../model/canvas'
-
-/** As large as the space allows, in the shape of the collage. */
-defineProps<{ shape: Shape }>()
-</script>
-
 <template>
   <div class="space">
     <div class="frame" :style="{ '--ratio': SHAPES[shape][0] / SHAPES[shape][1] }">
@@ -12,6 +5,13 @@ defineProps<{ shape: Shape }>()
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { SHAPES, type Shape } from '../model/canvas'
+
+/** As large as the space allows, in the shape of the collage. */
+defineProps<{ shape: Shape }>()
+</script>
 
 <style scoped>
 .space {

@@ -1,12 +1,3 @@
-<script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import AppIcon from './AppIcon.vue'
-
-defineProps<{ backLabel?: string }>()
-const emit = defineEmits<{ back: [] }>()
-const { t } = useI18n()
-</script>
-
 <template>
   <header>
     <button class="icon-button" :aria-label="backLabel ?? t('common.back')" @click="emit('back')">
@@ -15,6 +6,15 @@ const { t } = useI18n()
     <slot />
   </header>
 </template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import AppIcon from './AppIcon.vue'
+
+defineProps<{ backLabel?: string }>()
+const emit = defineEmits<{ back: [] }>()
+const { t } = useI18n()
+</script>
 
 <style scoped>
 header {

@@ -1,20 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useEditorStore } from './editor/editor'
-import { layoutsFor } from './layouts/grids'
-import LayoutPreview from './layouts/LayoutPreview.vue'
-import PhotoCountRow from './layouts/PhotoCountRow.vue'
-import { DEFAULT_SHAPE } from './model/canvas'
-import ScreenHeader from './ui/ScreenHeader.vue'
-
-const { t } = useI18n()
-const editor = useEditorStore()
-
-const count = ref(editor.chosenPhotos ?? 2)
-const layouts = computed(() => layoutsFor(count.value))
-</script>
-
 <template>
   <div class="screen">
     <ScreenHeader @back="editor.close">
@@ -37,6 +20,23 @@ const layouts = computed(() => layoutsFor(count.value))
     <p v-if="editor.progress" class="progress" role="status">{{ t('editor.opening', editor.progress) }}</p>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useEditorStore } from './editor/editor'
+import { layoutsFor } from './layouts/grids'
+import LayoutPreview from './layouts/LayoutPreview.vue'
+import PhotoCountRow from './layouts/PhotoCountRow.vue'
+import { DEFAULT_SHAPE } from './model/canvas'
+import ScreenHeader from './ui/ScreenHeader.vue'
+
+const { t } = useI18n()
+const editor = useEditorStore()
+
+const count = ref(editor.chosenPhotos ?? 2)
+const layouts = computed(() => layoutsFor(count.value))
+</script>
 
 <style scoped>
 .screen {

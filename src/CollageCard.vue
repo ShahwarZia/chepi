@@ -1,3 +1,21 @@
+<template>
+  <article :class="{ large }">
+    <button class="open" :aria-label="`${name}, ${t('common.photos', photos.length)}`" @click="emit('open')">
+      <CanvasFrame v-if="large" :shape="stored.collage.shape" class="space">
+        <CollageView :collage="stored.collage" :url="urls.get" />
+      </CanvasFrame>
+      <CollageView v-else class="picture" :collage="stored.collage" :url="urls.get" />
+    </button>
+    <div class="text">
+      <span class="name">{{ name }}</span>
+      <span v-if="large">{{ t('common.photos', photos.length) }}</span>
+      <button class="icon-button" :aria-label="t('start.menu', { name })" @click="emit('menu')">
+        <AppIcon name="more" :stroke="2.6" />
+      </button>
+    </div>
+  </article>
+</template>
+
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -36,24 +54,6 @@ watch(
 )
 onUnmounted(() => urls.clear())
 </script>
-
-<template>
-  <article :class="{ large }">
-    <button class="open" :aria-label="`${name}, ${t('common.photos', photos.length)}`" @click="emit('open')">
-      <CanvasFrame v-if="large" :shape="stored.collage.shape" class="space">
-        <CollageView :collage="stored.collage" :url="urls.get" />
-      </CanvasFrame>
-      <CollageView v-else class="picture" :collage="stored.collage" :url="urls.get" />
-    </button>
-    <div class="text">
-      <span class="name">{{ name }}</span>
-      <span v-if="large">{{ t('common.photos', photos.length) }}</span>
-      <button class="icon-button" :aria-label="t('start.menu', { name })" @click="emit('menu')">
-        <AppIcon name="more" :stroke="2.6" />
-      </button>
-    </div>
-  </article>
-</template>
 
 <style scoped>
 article {

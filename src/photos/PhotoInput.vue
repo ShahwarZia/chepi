@@ -1,3 +1,7 @@
+<template>
+  <input ref="input" type="file" accept="image/*" :multiple hidden @change="pick" />
+</template>
+
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 
@@ -20,7 +24,3 @@ function pick() {
 
 defineExpose({ open })
 </script>
-
-<template>
-  <input ref="input" type="file" accept="image/*" :multiple hidden @change="pick" />
-</template>

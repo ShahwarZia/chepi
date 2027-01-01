@@ -1,19 +1,3 @@
-<script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import { useAppStore } from '../ui/app'
-import AppIcon from '../ui/AppIcon.vue'
-import BottomSheet from '../ui/BottomSheet.vue'
-import ScreenHeader from '../ui/ScreenHeader.vue'
-import CollageStage from './CollageStage.vue'
-import { useEditorStore } from './editor'
-import FramesTools from './FramesTools.vue'
-import PicturesTools from './PicturesTools.vue'
-
-const { t } = useI18n()
-const app = useAppStore()
-const editor = useEditorStore()
-</script>
-
 <template>
   <div v-if="editor.collage" class="screen">
     <ScreenHeader :back-label="t('editor.back')" @back="editor.leave">
@@ -53,6 +37,22 @@ const editor = useEditorStore()
     </BottomSheet>
   </div>
 </template>
+
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { useAppStore } from '../ui/app'
+import AppIcon from '../ui/AppIcon.vue'
+import BottomSheet from '../ui/BottomSheet.vue'
+import ScreenHeader from '../ui/ScreenHeader.vue'
+import CollageStage from './CollageStage.vue'
+import { useEditorStore } from './editor'
+import FramesTools from './FramesTools.vue'
+import PicturesTools from './PicturesTools.vue'
+
+const { t } = useI18n()
+const app = useAppStore()
+const editor = useEditorStore()
+</script>
 
 <style scoped>
 .screen {

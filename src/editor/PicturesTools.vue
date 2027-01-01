@@ -1,21 +1,3 @@
-<script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-import PhotoInput from '../photos/PhotoInput.vue'
-import AppIcon from '../ui/AppIcon.vue'
-import { useEditorStore } from './editor'
-
-const { t } = useI18n()
-const editor = useEditorStore()
-const input = useTemplateRef('input')
-
-const hint = computed(() => {
-  if (editor.progress) return t('editor.opening', editor.progress)
-  if (editor.swapping) return t('editor.hintSwap')
-  return t(editor.selectedSlot === null ? 'editor.hintSelect' : 'editor.hintMove')
-})
-</script>
-
 <template>
   <p role="status">{{ hint }}</p>
   <div v-if="editor.selectedSlot !== null" class="tools">
@@ -36,6 +18,24 @@ const hint = computed(() => {
   </div>
   <PhotoInput ref="input" @pick="([file]) => file && editor.replaceSelected(file)" />
 </template>
+
+<script setup lang="ts">
+import { computed, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import PhotoInput from '../photos/PhotoInput.vue'
+import AppIcon from '../ui/AppIcon.vue'
+import { useEditorStore } from './editor'
+
+const { t } = useI18n()
+const editor = useEditorStore()
+const input = useTemplateRef('input')
+
+const hint = computed(() => {
+  if (editor.progress) return t('editor.opening', editor.progress)
+  if (editor.swapping) return t('editor.hintSwap')
+  return t(editor.selectedSlot === null ? 'editor.hintSelect' : 'editor.hintMove')
+})
+</script>
 
 <style scoped>
 p {

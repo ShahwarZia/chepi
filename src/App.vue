@@ -1,3 +1,11 @@
+<template>
+  <StartScreen v-if="app.screen === 'start'" />
+  <LayoutScreen v-else-if="app.screen === 'layouts'" />
+  <SaveScreen v-else-if="app.screen === 'save'" />
+  <EditorScreen v-else />
+  <MessageBar />
+</template>
+
 <script setup lang="ts">
 import EditorScreen from './editor/EditorScreen.vue'
 import LayoutScreen from './LayoutScreen.vue'
@@ -8,11 +16,3 @@ import MessageBar from './ui/MessageBar.vue'
 
 const app = useAppStore()
 </script>
-
-<template>
-  <StartScreen v-if="app.screen === 'start'" />
-  <LayoutScreen v-else-if="app.screen === 'layouts'" />
-  <SaveScreen v-else-if="app.screen === 'save'" />
-  <EditorScreen v-else />
-  <MessageBar />
-</template>

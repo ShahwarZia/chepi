@@ -1,3 +1,15 @@
+<template>
+  <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
+    <rect :width="size.width" :height="size.height" :fill="collage.style.color" />
+    <template v-for="({ rect, photo, viewBox }, index) in slots" :key="index">
+      <svg v-if="photo && url(photo.id)" v-bind="rect" :viewBox preserveAspectRatio="none">
+        <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
+      </svg>
+      <rect v-else v-bind="rect" class="empty" />
+    </template>
+  </svg>
+</template>
+
 <script setup lang="ts">
 import { computed } from 'vue'
 import { canvasSize } from '../model/canvas'
@@ -27,18 +39,6 @@ const slots = computed(() =>
   }),
 )
 </script>
-
-<template>
-  <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
-    <rect :width="size.width" :height="size.height" :fill="collage.style.color" />
-    <template v-for="({ rect, photo, viewBox }, index) in slots" :key="index">
-      <svg v-if="photo && url(photo.id)" v-bind="rect" :viewBox preserveAspectRatio="none">
-        <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
-      </svg>
-      <rect v-else v-bind="rect" class="empty" />
-    </template>
-  </svg>
-</template>
 
 <style scoped>
 svg {

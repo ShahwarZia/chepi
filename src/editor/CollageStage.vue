@@ -1,3 +1,28 @@
+<template>
+  <div class="stage" v-on="gestures" @click="editor.select(null)" @click.capture="endDrag">
+    <CanvasFrame :shape="collage.shape" class="space">
+      <CollageView :collage :url="editor.photoUrl" />
+      <template v-for="({ photo, style }, slot) in places" :key="slot">
+        <div v-if="!photo && editor.loadingSlots.has(slot)" class="slot loading" :style />
+        <button v-else-if="!photo" class="slot" :style :aria-label="t('editor.addPhoto')" @click.stop="tap(slot)">
+          <AppIcon name="plus" :size="28" />
+        </button>
+        <button
+          v-else-if="editor.mode === 'pictures'"
+          class="slot"
+          :class="{ selected: slot === editor.selectedSlot }"
+          :style
+          :aria-label="t('editor.photo', { number: slot + 1 })"
+          :aria-pressed="slot === editor.selectedSlot"
+          @click.stop="tap(slot)"
+        />
+      </template>
+      <div ref="frame" class="measure" />
+    </CanvasFrame>
+    <PhotoInput ref="input" @click.stop @pick="addPicked" />
+  </div>
+</template>
+
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -47,31 +72,6 @@ function addPicked([file]: File[]) {
   if (file) editor.addPhotoFrom(file, slotToFill)
 }
 </script>
-
-<template>
-  <div class="stage" v-on="gestures" @click="editor.select(null)" @click.capture="endDrag">
-    <CanvasFrame :shape="collage.shape" class="space">
-      <CollageView :collage :url="editor.photoUrl" />
-      <template v-for="({ photo, style }, slot) in places" :key="slot">
-        <div v-if="!photo && editor.loadingSlots.has(slot)" class="slot loading" :style />
-        <button v-else-if="!photo" class="slot" :style :aria-label="t('editor.addPhoto')" @click.stop="tap(slot)">
-          <AppIcon name="plus" :size="28" />
-        </button>
-        <button
-          v-else-if="editor.mode === 'pictures'"
-          class="slot"
-          :class="{ selected: slot === editor.selectedSlot }"
-          :style
-          :aria-label="t('editor.photo', { number: slot + 1 })"
-          :aria-pressed="slot === editor.selectedSlot"
-          @click.stop="tap(slot)"
-        />
-      </template>
-      <div ref="frame" class="measure" />
-    </CanvasFrame>
-    <PhotoInput ref="input" @click.stop @pick="addPicked" />
-  </div>
-</template>
 
 <style scoped>
 .stage {

@@ -1,3 +1,12 @@
+<template>
+  <div class="tray">
+    <p>{{ t('editor.waiting', photos.length) }}</p>
+    <div class="swipe-row">
+      <img v-for="photo in photos" :key="photo.id" :src="editor.photoUrl(photo.id)" alt="" draggable="false" />
+    </div>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { PlacedPhoto } from '../model/placement'
@@ -8,15 +17,6 @@ defineProps<{ photos: PlacedPhoto[] }>()
 const { t } = useI18n()
 const editor = useEditorStore()
 </script>
-
-<template>
-  <div class="tray">
-    <p>{{ t('editor.waiting', photos.length) }}</p>
-    <div class="swipe-row">
-      <img v-for="photo in photos" :key="photo.id" :src="editor.photoUrl(photo.id)" alt="" draggable="false" />
-    </div>
-  </div>
-</template>
 
 <style scoped>
 .tray {

@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import { type IconName, ICONS } from './icons'
-
-const { size = 24, stroke = 2 } = defineProps<{ name: IconName; size?: number; stroke?: number }>()
-</script>
-
 <template>
   <!-- The content is a fixed text from icons.ts, never something a user typed. -->
   <svg
@@ -19,3 +13,9 @@ const { size = 24, stroke = 2 } = defineProps<{ name: IconName; size?: number; s
     v-html="ICONS[name]"
   />
 </template>
+
+<script setup lang="ts">
+import { type IconName, ICONS } from './icons'
+
+const { size = 24, stroke = 2 } = defineProps<{ name: IconName; size?: number; stroke?: number }>()
+</script>

@@ -1,3 +1,18 @@
+<template>
+  <div class="screen">
+    <ScreenHeader :back-label="t('save.back')" @back="app.screen = 'editor'">
+      <h1>{{ t('save.title') }}</h1>
+    </ScreenHeader>
+    <section class="picture">
+      <img v-if="url" :src="url" :alt="t('save.picture')" />
+    </section>
+    <section class="panel">
+      <p role="status">{{ text }}</p>
+      <button v-if="canShare" class="share" @click="share">{{ t('save.share') }}</button>
+    </section>
+  </div>
+</template>
+
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -52,21 +67,6 @@ async function share() {
   }
 }
 </script>
-
-<template>
-  <div class="screen">
-    <ScreenHeader :back-label="t('save.back')" @back="app.screen = 'editor'">
-      <h1>{{ t('save.title') }}</h1>
-    </ScreenHeader>
-    <section class="picture">
-      <img v-if="url" :src="url" :alt="t('save.picture')" />
-    </section>
-    <section class="panel">
-      <p role="status">{{ text }}</p>
-      <button v-if="canShare" class="share" @click="share">{{ t('save.share') }}</button>
-    </section>
-  </div>
-</template>
 
 <style scoped>
 .screen {

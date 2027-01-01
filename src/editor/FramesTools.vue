@@ -1,29 +1,3 @@
-<script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { layoutsFor } from '../layouts/grids'
-import LayoutPreview from '../layouts/LayoutPreview.vue'
-import PhotoCountRow from '../layouts/PhotoCountRow.vue'
-import { SHAPE_IDS, SHAPES } from '../model/canvas'
-import type { Collage } from '../model/collage'
-import AppIcon from '../ui/AppIcon.vue'
-import { useEditorStore } from './editor'
-import PhotoTray from './PhotoTray.vue'
-
-const { collage } = defineProps<{ collage: Collage }>()
-const { t } = useI18n()
-const editor = useEditorStore()
-
-const open = ref<'layout' | 'shape' | null>(null)
-const count = ref(1)
-const layouts = computed(() => layoutsFor(count.value))
-
-function openLayouts() {
-  count.value = collage.slots.length
-  open.value = 'layout'
-}
-</script>
-
 <template>
   <template v-if="open === null">
     <div class="line">
@@ -74,6 +48,32 @@ function openLayouts() {
     </div>
   </template>
 </template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { layoutsFor } from '../layouts/grids'
+import LayoutPreview from '../layouts/LayoutPreview.vue'
+import PhotoCountRow from '../layouts/PhotoCountRow.vue'
+import { SHAPE_IDS, SHAPES } from '../model/canvas'
+import type { Collage } from '../model/collage'
+import AppIcon from '../ui/AppIcon.vue'
+import { useEditorStore } from './editor'
+import PhotoTray from './PhotoTray.vue'
+
+const { collage } = defineProps<{ collage: Collage }>()
+const { t } = useI18n()
+const editor = useEditorStore()
+
+const open = ref<'layout' | 'shape' | null>(null)
+const count = ref(1)
+const layouts = computed(() => layoutsFor(count.value))
+
+function openLayouts() {
+  count.value = collage.slots.length
+  open.value = 'layout'
+}
+</script>
 
 <style scoped>
 .line {

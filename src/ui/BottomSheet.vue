@@ -1,3 +1,12 @@
+<template>
+  <dialog ref="dialog" :aria-label="title" @cancel.prevent="emit('close')" @click.self="emit('close')">
+    <div class="sheet">
+      <h2>{{ title }}</h2>
+      <slot />
+    </div>
+  </dialog>
+</template>
+
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 
@@ -8,15 +17,6 @@ const emit = defineEmits<{ close: [] }>()
 const dialog = useTemplateRef('dialog')
 onMounted(() => dialog.value?.showModal())
 </script>
-
-<template>
-  <dialog ref="dialog" :aria-label="title" @cancel.prevent="emit('close')" @click.self="emit('close')">
-    <div class="sheet">
-      <h2>{{ title }}</h2>
-      <slot />
-    </div>
-  </dialog>
-</template>
 
 <style scoped>
 dialog {

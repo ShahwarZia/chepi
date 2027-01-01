@@ -1,47 +1,3 @@
-<script setup lang="ts">
-import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-import CollageCard from './CollageCard.vue'
-import { useEditorStore } from './editor/editor'
-import PhotoInput from './photos/PhotoInput.vue'
-import type { StoredCollage } from './storage/database'
-import { useLibraryStore } from './storage/library'
-import AppIcon from './ui/AppIcon.vue'
-import BottomSheet from './ui/BottomSheet.vue'
-
-const { t } = useI18n()
-const editor = useEditorStore()
-const library = useLibraryStore()
-const input = useTemplateRef('input')
-
-const latest = computed(() => library.collages?.[0])
-const others = computed(() => library.collages?.slice(1) ?? [])
-
-/** The collage whose menu is open, and whether the menu already asks about deleting it. */
-const chosen = shallowRef<StoredCollage | null>(null)
-const deleting = shallowRef(false)
-
-function openMenu(stored: StoredCollage) {
-  chosen.value = stored
-  deleting.value = false
-}
-
-function copy() {
-  if (chosen.value) void library.copy(chosen.value)
-  chosen.value = null
-}
-
-function remove() {
-  if (chosen.value) void library.remove(chosen.value)
-  chosen.value = null
-}
-
-onMounted(async () => {
-  await library.load()
-  library.cleanUp()
-})
-</script>
-
 <template>
   <div class="screen">
     <header>
@@ -85,6 +41,50 @@ onMounted(async () => {
     </BottomSheet>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import CollageCard from './CollageCard.vue'
+import { useEditorStore } from './editor/editor'
+import PhotoInput from './photos/PhotoInput.vue'
+import type { StoredCollage } from './storage/database'
+import { useLibraryStore } from './storage/library'
+import AppIcon from './ui/AppIcon.vue'
+import BottomSheet from './ui/BottomSheet.vue'
+
+const { t } = useI18n()
+const editor = useEditorStore()
+const library = useLibraryStore()
+const input = useTemplateRef('input')
+
+const latest = computed(() => library.collages?.[0])
+const others = computed(() => library.collages?.slice(1) ?? [])
+
+/** The collage whose menu is open, and whether the menu already asks about deleting it. */
+const chosen = shallowRef<StoredCollage | null>(null)
+const deleting = shallowRef(false)
+
+function openMenu(stored: StoredCollage) {
+  chosen.value = stored
+  deleting.value = false
+}
+
+function copy() {
+  if (chosen.value) void library.copy(chosen.value)
+  chosen.value = null
+}
+
+function remove() {
+  if (chosen.value) void library.remove(chosen.value)
+  chosen.value = null
+}
+
+onMounted(async () => {
+  await library.load()
+  library.cleanUp()
+})
+</script>
 
 <style scoped>
 .screen {
