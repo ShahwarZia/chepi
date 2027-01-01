@@ -6,7 +6,7 @@
       class="color"
       :aria-label="t(name)"
       :aria-pressed="!covered && value === color"
-      @click="editor.changeStyle({ color: value })"
+      @click="emit('change', value)"
     >
       <span :style="{ background: value }" />
     </button>
@@ -16,7 +16,7 @@
         type="color"
         :aria-label="t('colors.own')"
         :value="color"
-        @input="editor.previewStyle({ color: valueOf($event) })"
+        @input="emit('preview', valueOf($event))"
         @change="editor.endGesture"
       />
     </label>
@@ -32,8 +32,10 @@ import { COLORS, valueOf } from './styleOptions'
 const { color, covered } = defineProps<{
   color: string
   /** A photo lies on the colour, so none is chosen. */
-  covered: boolean
+  covered?: boolean
 }>()
+/** `preview` comes while the colour picker moves. */
+const emit = defineEmits<{ change: [color: string]; preview: [color: string] }>()
 const { t } = useI18n()
 const editor = useEditorStore()
 

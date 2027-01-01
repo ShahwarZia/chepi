@@ -1,6 +1,6 @@
 <template>
   <!-- A file that is dropped anywhere in the editor must not replace the app. CollageStage uses it. -->
-  <main v-if="editor.collage" class="screen" @dragenter.prevent @dragover.prevent @drop.prevent>
+  <main v-if="editor.collage" class="screen" :class="{ writing: free }" :style="aboveKeyboard" @dragenter.prevent @dragover.prevent @drop.prevent>
     <ScreenHeader :back-label="t('editor.back')" @back="editor.leave">
       <div class="steps">
         <button class="icon-button" :aria-label="t('editor.undo')" :disabled="!editor.canUndo" @click="editor.undoStep">
@@ -27,12 +27,17 @@
       <button :aria-pressed="editor.mode === 'stickers'" @click="editor.setMode('stickers')">
         {{ t('editor.stickers') }}
       </button>
+      <button :aria-pressed="editor.mode === 'text'" @click="editor.setMode('text')">
+        {{ t('editor.text') }}
+      </button>
     </div>
     <section class="panel">
       <PicturesTools v-if="editor.mode === 'pictures'" />
       <FramesTools v-else-if="editor.mode === 'frames'" :collage="editor.collage" />
-      <StickersTools v-else />
+      <StickersTools v-else-if="editor.mode === 'stickers'" />
+      <TextTools v-else />
     </section>
+    <TextField v-if="editor.mode === 'text'" :ready="free !== null" />
     <BottomSheet
       v-if="askingAboutEmpty"
       :title="t('editor.emptyQuestion', editor.emptySlots)"
@@ -53,7 +58,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '../ui/app'
 import AppIcon from '../ui/AppIcon.vue'
@@ -66,6 +71,9 @@ import PhotoStrip from './PhotoStrip.vue'
 import { canShare, isClosedMenu, usePictureStore } from './picture'
 import PicturesTools from './PicturesTools.vue'
 import StickersTools from './StickersTools.vue'
+import TextField from './TextField.vue'
+import TextTools from './TextTools.vue'
+import { useVisibleArea } from './useVisibleArea'
 
 const { t } = useI18n()
 const app = useAppStore()
@@ -73,6 +81,12 @@ const editor = useEditorStore()
 const picture = usePictureStore()
 
 const askingAboutEmpty = ref(false)
+
+/** While the keyboard is open, the collage uses the space above it, so that the text is always visible. */
+const free = useVisibleArea(() => editor.writing !== null)
+const aboveKeyboard = computed(
+  () => free.value && { height: `${free.value.height}px`, transform: `translateY(${free.value.top}px)` },
+)
 
 function askOrShare() {
   if (editor.emptySlots > 0) askingAboutEmpty.value = true
@@ -94,9 +108,20 @@ async function share() {
 
 <style scoped>
 .screen {
+  --text-bar: 84px;
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+.writing {
+  padding-bottom: var(--text-bar);
+}
+
+.writing .modes,
+.writing .panel {
+  display: none;
 }
 
 .steps {

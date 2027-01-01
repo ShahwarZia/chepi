@@ -25,7 +25,7 @@
 | idb | Storage in IndexedDB |
 | vite-plugin-pwa | Home screen app and offline use |
 | @fontsource-variable/hanken-grotesk | The font, shipped with the app |
-| @fontsource/caveat, @fontsource/dm-serif-display, @fontsource/lobster, @fontsource/rubik-mono-one, @fontsource/special-elite | From phase 12: fonts for texts on the collage. Only the Latin files. They work offline, and their licence texts stay in the repo |
+| @fontsource/caveat, @fontsource/dm-serif-display, @fontsource/lobster, @fontsource/rubik-mono-one, @fontsource/special-elite | Fonts for texts on the collage. Only the Latin files. They work offline, and their licence texts stay in the repo |
 | vitest | Tests |
 | playwright-core | Only for development: checks in the installed Chrome |
 
@@ -93,7 +93,7 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ### 3.3 Modes and menu
 
-A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items. What is not built yet is hidden: Text until phase 12.
+A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items.
 
 **Rule for every mode:** choices on top, groups in the bottom row. No sub-menus and no Done button. Three looks with three meanings:
 
@@ -222,7 +222,7 @@ For the whole collage, in Frames mode:
 
 A new version loads in the background and is used the next time the app starts. Collages from every older version open unchanged.
 
-### 3.13 Text mode (phase 12)
+### 3.13 Text mode
 
 - Nothing selected: one dark button **Add text** in the middle of the panel.
 - **Add text** puts a text in the middle of the collage and opens the keyboard. The user types in a field directly above the keyboard, and the collage shows the text live. Tapping Done or outside closes the field. An empty text is removed.

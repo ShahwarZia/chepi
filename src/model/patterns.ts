@@ -119,7 +119,7 @@ const SECOND_COLORS: Record<string, string> = {
 const VERY_LIGHT = 0.75
 
 /** How light a colour looks, from 0 to 1 */
-function lightness(color: string): number {
+export function lightness(color: string): number {
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => {
     const share = Number.parseInt(color.slice(start, start + 2), 16) / 255
     return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4

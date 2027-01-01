@@ -14,6 +14,7 @@ A free, simple collage app for the phone, without watermarks.
 - **Pictures:** move and zoom each photo in its place, replace, swap or remove it.
 - **Frames:** change the layout and the shape, move the lines, set the borders, round corners and colour, and put a pattern or a photo behind everything. Polaroids can be moved, resized and turned.
 - **Stickers:** 100 stickers, and your own cut-outs from the Photos app.
+- **Text:** in six fonts, in any colour, with or without a label behind it.
 - **Undo and redo** for every change.
 - **Share** opens the share menu of the phone with the finished picture, a JPEG with 3000 px on the long side.
 - Every collage is kept on the phone and can be changed later.
@@ -39,4 +40,5 @@ Needs Node 22 or newer.
 ## Credits
 
 - Stickers: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, [MIT licence](src/stickers/LICENSE.txt)
-- Font: [Hanken Grotesk](https://fontsource.org/fonts/hanken-grotesk), SIL Open Font License 1.1
+- Font: [Hanken Grotesk](https://fontsource.org/fonts/hanken-grotesk), [SIL Open Font License 1.1](src/text/licences/hanken-grotesk.txt)
+- Fonts for texts: [Caveat](src/text/licences/caveat.txt), [DM Serif Display](src/text/licences/dm-serif-display.txt), [Lobster](src/text/licences/lobster.txt) and [Rubik Mono One](src/text/licences/rubik-mono-one.txt), SIL Open Font License 1.1, and [Special Elite](src/text/licences/special-elite.txt), Apache License 2.0

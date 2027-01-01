@@ -1,8 +1,9 @@
-import { canvasSize, LONG_SIDE } from '../model/canvas'
+import { canvasSize, LONG_SIDE, type Shape } from '../model/canvas'
 import type { Collage } from '../model/collage'
-import { stickerPlace } from '../model/stickers'
+import { isText, stickerPlace, type TextSticker } from '../model/stickers'
 import { stickerUrl } from '../stickers/library'
-import { renderCollage } from './renderCollage'
+import { drawTextPicture } from '../text/drawTextPicture'
+import { pictureArea, renderCollage } from './renderCollage'
 import type { RenderAnswer, RenderTask } from './worker'
 
 async function openSvg(name: string): Promise<HTMLImageElement> {
@@ -13,11 +14,23 @@ async function openSvg(name: string): Promise<HTMLImageElement> {
   return image
 }
 
-/** The stickers from the library as pixels, as large as they are needed. A worker cannot open SVGs. */
-async function drawStickers({ stickers, shape }: Collage, signal: AbortSignal): Promise<Map<string, ImageBitmap>> {
+function drawTextSticker(sticker: TextSticker, shape: Shape): Promise<HTMLCanvasElement> {
+  const place = stickerPlace(sticker, canvasSize(shape))
+  return drawTextPicture(sticker.picture, place.frame, pictureArea(sticker, place))
+}
+
+/** The stickers from the library and the texts as pixels, as large as they are needed. */
+async function drawOnPage({ stickers, shape }: Collage, signal: AbortSignal): Promise<Map<string, ImageBitmap>> {
   const bitmaps = new Map<string, ImageBitmap>()
   for (const sticker of stickers) {
+    if (isText(sticker)) {
+      const canvas = await drawTextSticker(sticker, shape)
+      const bitmap = await createImageBitmap(canvas)
+      signal.throwIfAborted()
+      bitmaps.set(sticker.id, bitmap)
+    }
     if (sticker.picture.kind !== 'library') continue
+    // A worker cannot open SVGs.
     const image = await openSvg(sticker.picture.name)
     signal.throwIfAborted()
     bitmaps.set(sticker.id, drawSticker(image, stickerPlace(sticker, canvasSize(shape)).frame.width))
@@ -43,7 +56,7 @@ export async function makePicture(
   unsaved: Map<string, ArrayBuffer>,
   signal: AbortSignal,
 ): Promise<Blob> {
-  const stickers = await drawStickers(collage, signal)
+  const drawn = await drawOnPage(collage, signal)
   signal.throwIfAborted()
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   try {
@@ -52,8 +65,8 @@ export async function makePicture(
       signal.addEventListener('abort', fail, { once: true })
       worker.onerror = fail
       worker.onmessage = ({ data }: MessageEvent<RenderAnswer>) => (data ? resolve(data) : fail())
-      const task: RenderTask = { collage, unsaved, stickers }
-      worker.postMessage(task, [...stickers.values()])
+      const task: RenderTask = { collage, unsaved, drawn }
+      worker.postMessage(task, [...drawn.values()])
     })
   } finally {
     worker.terminate()
@@ -67,7 +80,9 @@ export function makePictureOnPage(
 ): Promise<Blob> {
   return renderCollage(collage, {
     load,
-    librarySticker: ({ picture }) => {
+    fromPage: (sticker) => {
+      if (isText(sticker)) return drawTextSticker(sticker, collage.shape)
+      const { picture } = sticker
       if (picture.kind !== 'library') throw new Error('Not from the library')
       return openSvg(picture.name)
     },

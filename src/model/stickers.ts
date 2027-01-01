@@ -1,5 +1,6 @@
 import type { Size } from './canvas'
 import type { Point } from './placement'
+import { startSize, type TextContent, textSize } from './text'
 import { type Frame, type FrameGesture, type Limits, mayTouch, moveFrame, type Place } from './polaroids'
 
 /** From the library, or a cut-out of the user that is stored like a photo. */
@@ -31,16 +32,31 @@ export function latestUsed(stickers: RecentSticker[]): RecentSticker[] {
   return [...stickers].sort((a, b) => b.usedAt - a.usedAt).slice(0, MAX_RECENT)
 }
 
-/** `size` is the long side of the picture, as a fraction of the short side of the canvas. */
-export type Sticker = Frame & { id: string; picture: StickerPicture }
+/**
+ * A sticker or a text. `size` is the long side of the picture or the font size of the text, as a fraction
+ * of the short side of the canvas.
+ */
+export type Sticker = Frame & { id: string; picture: StickerPicture | TextContent }
+export type TextSticker = Sticker & { picture: TextContent }
+
+export function isText(sticker: Sticker): sticker is TextSticker {
+  return sticker.picture.kind === 'text'
+}
 
 /** Still large enough to be seen and touched, and large enough to fill the canvas. */
 export const STICKER_LIMITS: Limits = { min: 0.08, max: 2 }
+/** A long text needs small letters to fit on the canvas. */
+export const TEXT_LIMITS: Limits = { min: 0.01, max: 1 }
 /** As large as the balloon in docs/design.png */
 const LIBRARY_SIZE = 0.22
 const OWN_SIZE = 0.5
 
 export function stickerPlace({ picture, centerX, centerY, size, angle }: Sticker, canvas: Size): Place {
+  if (picture.kind === 'text') {
+    const { width, height } = textSize(picture, size, canvas)
+    const frame = { x: centerX * canvas.width - width / 2, y: centerY * canvas.height - height / 2, width, height }
+    return { frame, photo: frame, angle }
+  }
   const longSide = size * Math.min(canvas.width, canvas.height)
   const ratio = picture.kind === 'own' ? picture.width / picture.height : 1
   const width = ratio > 1 ? longSide : longSide * ratio
@@ -49,17 +65,37 @@ export function stickerPlace({ picture, centerX, centerY, size, angle }: Sticker
   return { frame, photo: frame, angle }
 }
 
+/** The middle, or a place a little beside the ones that were added before. */
+function freePlace(stickers: Sticker[]): Point {
+  let center = 0.5
+  const isTaken = () =>
+    stickers.some(({ centerX, centerY }) => Math.hypot(centerX - center, centerY - center) < 0.02)
+  while (isTaken() && center < 0.8) center += 0.05
+  return { x: center, y: center }
+}
+
+/** A new text, as large as it can be. It only belongs to the collage after `putText`. */
+export function createText(stickers: Sticker[], id: string, picture: TextContent, canvas: Size): TextSticker {
+  const { x, y } = freePlace(stickers)
+  return { id, picture, centerX: x, centerY: y, size: startSize(picture, canvas), angle: 0 }
+}
+
+/** Adds or changes a text. An empty one is removed, so a collage never has any. */
+export function putText(stickers: Sticker[], text: TextSticker): Sticker[] {
+  const old = stickers.find(({ id }) => id === text.id)
+  if (text.picture.text === '') return old ? stickers.filter((other) => other !== old) : stickers
+  if (!old) return [...stickers, text]
+  const same = JSON.stringify([old.picture, old.size]) === JSON.stringify([text.picture, text.size])
+  return same ? stickers : stickers.map((other) => (other === old ? text : other))
+}
+
 /**
  * A new sticker lies at `at`, in fractions of the canvas. Without that it lies in the middle, or a little
  * beside the ones that were added before.
  */
 export function addSticker(stickers: Sticker[], id: string, picture: StickerPicture, at?: Point): Sticker[] {
-  let center = 0.5
-  const isTaken = () =>
-    stickers.some(({ centerX, centerY }) => Math.hypot(centerX - center, centerY - center) < 0.02)
-  while (isTaken() && center < 0.8) center += 0.05
   const size = picture.kind === 'own' ? OWN_SIZE : LIBRARY_SIZE
-  const { x, y } = at ?? { x: center, y: center }
+  const { x, y } = at ?? freePlace(stickers)
   return [...stickers, { id, picture, centerX: x, centerY: y, size, angle: 0 }]
 }
 
@@ -78,6 +114,6 @@ export function moveSticker(stickers: Sticker[], id: string, canvas: Size, gestu
   const front = stickerToFront(stickers, id, canvas)
   const sticker = front.find((other) => other.id === id)
   if (!sticker) return stickers
-  const moved = moveFrame(sticker, canvas, gesture, STICKER_LIMITS)
+  const moved = moveFrame(sticker, canvas, gesture, isText(sticker) ? TEXT_LIMITS : STICKER_LIMITS)
   return moved === sticker ? front : front.map((other) => (other === sticker ? moved : other))
 }

@@ -29,6 +29,8 @@
   --text-group: 15px;
   --text: 16px;
   --text-large: 18px;
+  /* The letters that show a font */
+  --text-sample: 24px;
   --text-title: 30px;
   --line: 1.35;
   --line-title: 1.15;

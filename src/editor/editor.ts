@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { type Layout, layoutsFor } from '../layouts/grids'
 import { i18n } from '../locales/i18n'
-import type { Shape } from '../model/canvas'
+import { canvasSize, type Shape } from '../model/canvas'
 import {
   addPhoto,
   addStickerTo,
@@ -18,6 +18,7 @@ import {
   movePolaroid as movePolaroidInCollage,
   moveStickerIn,
   pictureIds,
+  putTextOn,
   placeWaitingPhoto,
   removePhoto,
   removeSticker,
@@ -32,11 +33,13 @@ import { addStep, changeAllSteps, changeStepsFrom, type History, redo, startHist
 import type { Line, Segment } from '../model/lines'
 import type { Gesture, Photo, Point } from '../model/placement'
 import type { FrameGesture } from '../model/polaroids'
-import { recentSticker, type StickerPicture } from '../model/stickers'
+import { createText, isText, recentSticker, type StickerPicture, type TextSticker } from '../model/stickers'
+import { cleanText, START_TEXT, type TextContent, type TextStyle } from '../model/text'
 import { NoTransparencyError } from '../photos/copies'
 import { looksTheSame } from '../photos/sameCutOut'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
+import { isFontLoaded, loadFont, measureText } from '../text/fonts'
 import { isStorageFull, loadImported, loadPicture, loadRecent, type NewInLists, saveCollage, type StoredCollage } from '../storage/database'
 import { useStickerListsStore } from '../storage/stickerLists'
 import { useAppStore } from '../ui/app'
@@ -50,7 +53,7 @@ type PhotoJob = {
   done: (photo: Photo) => void
 }
 
-export type Mode = 'pictures' | 'frames' | 'stickers'
+export type Mode = 'pictures' | 'frames' | 'stickers' | 'text'
 
 /** The open collage, its history and the photos that are still being opened. */
 export const useEditorStore = defineStore('editor', () => {
@@ -82,6 +85,10 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedSticker = computed(
     () => collage.value?.stickers.find(({ id }) => id === selectedStickerId.value)?.id ?? null,
   )
+  const selectedText = computed(() => {
+    const sticker = collage.value?.stickers.find(({ id }) => id === selectedStickerId.value)
+    return sticker && isText(sticker) ? sticker.picture : null
+  })
   const isMoving = computed(() => draft.value !== null)
 
   /** How many photos were chosen at the start. Null if the user starts with a layout. */
@@ -314,6 +321,7 @@ export const useEditorStore = defineStore('editor', () => {
     draft.value = null
     guide.value = null
     gestureStart = null
+    writing.value = null
     history.value = null
     urls.clear()
     app.screen = 'start'
@@ -423,6 +431,7 @@ export const useEditorStore = defineStore('editor', () => {
     swapping.value = false
     selectedFrame.value = null
     selectedStickerId.value = null
+    writing.value = null
     selectedPhoto.value = slot === null ? null : (collage.value?.slots[slot]?.id ?? null)
   }
 
@@ -505,6 +514,10 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function tapSticker(stickerId: string) {
+    if (mode.value === 'text' && selectedSticker.value === stickerId) {
+      startWriting(stickerId)
+      return
+    }
     selectedStickerId.value = stickerId
     change((state) => bringStickerToFront(state, stickerId))
   }
@@ -512,6 +525,71 @@ export const useEditorStore = defineStore('editor', () => {
   function removeSelectedSticker() {
     const stickerId = selectedSticker.value
     if (stickerId !== null) change((state) => removeSticker(state, stickerId))
+  }
+
+  // --- Text mode -------------------------------------------------------------------------------
+
+  /** The text that the user types right now, as it was before. */
+  const writing = shallowRef<{ sticker: TextSticker | null; id: string; text: string } | null>(null)
+
+  /** The selected text, or null for a new one. The field gets the focus at once, see TextField. */
+  function startWriting(stickerId: string | null) {
+    endGesture()
+    const sticker = collage.value?.stickers.filter(isText).find(({ id }) => id === stickerId) ?? null
+    const textId = sticker?.id ?? crypto.randomUUID()
+    selectedStickerId.value = textId
+    writing.value = { sticker, id: textId, text: sticker?.picture.text ?? '' }
+  }
+
+  function withMeasure(style: TextStyle, typed: string): TextContent {
+    const text = cleanText(typed)
+    const { font, color, align, label } = style
+    return { kind: 'text', text, font, color, align, label, ...measureText({ font, text }) }
+  }
+
+  let typed = ''
+
+  function write(text: string) {
+    typed = text
+    const current = writing.value
+    gestureStart ??= collage.value
+    if (!current || !gestureStart) return
+    const { sticker, id: textId } = current
+    const content = withMeasure(sticker?.picture ?? START_TEXT, text)
+    const written = sticker
+      ? { ...sticker, picture: content }
+      : createText(gestureStart.stickers.filter((other) => other.id !== textId), textId, content, canvasSize(gestureStart.shape))
+    draft.value = putTextOn(gestureStart, written)
+    if (isFontLoaded(content.font, text)) return
+    void loadFont(content.font, text).then(() => {
+      // Measures it again, unless the user has typed on.
+      if (writing.value === current && typed === text && isFontLoaded(content.font, text)) write(text)
+    })
+  }
+
+  /** Everything that was typed becomes one step. */
+  function finishWriting() {
+    if (!writing.value) return
+    writing.value = null
+    endGesture()
+  }
+
+  function withText(state: Collage, style: Partial<TextStyle>): Collage {
+    const sticker = state.stickers.filter(isText).find(({ id }) => id === selectedStickerId.value)
+    if (!sticker) return state
+    return putTextOn(state, { ...sticker, picture: withMeasure({ ...sticker.picture, ...style }, sticker.picture.text) })
+  }
+
+  async function changeText(style: Partial<TextStyle>) {
+    const stickerId = selectedStickerId.value
+    // Without the font, its letters cannot be measured.
+    if (style.font) await loadFont(style.font, selectedText.value?.text ?? '')
+    if (selectedStickerId.value === stickerId) change((state) => withText(state, style))
+  }
+
+  function previewText(style: Partial<TextStyle>) {
+    gestureStart ??= collage.value
+    if (gestureStart) draft.value = withText(gestureStart, style)
   }
 
   // --- Gestures -------------------------------------------------------------------------------
@@ -619,6 +697,13 @@ export const useEditorStore = defineStore('editor', () => {
     addOwnSticker,
     tapSticker,
     removeSelectedSticker,
+    selectedText,
+    writing,
+    startWriting,
+    write,
+    finishWriting,
+    changeText,
+    previewText,
     beginSticker,
     moveSticker,
     dragLine,
