@@ -3,7 +3,7 @@
 A free, simple collage app for the phone, without watermarks. Web app (PWA) on GitHub Pages, no backend. Photos never leave the phone.
 
 - `docs/spec.md`: what the app does, all decisions, the phases. Read it before you start.
-- `docs/design.png` and `docs/design.html`: how the app looks. Match colours, sizes and spacing exactly. Look at the picture first. Read only the parts of the HTML you need.
+- `docs/design-v2.png`: how the editor looks. `docs/design.png` and `docs/design.html`: how everything else looks. If a picture and the spec differ, the spec counts. Match colours, sizes and spacing exactly. Look at the picture first. Read only the parts of the HTML you need.
 - `docs/sample/`: sample pictures for tests and screenshots. They are not part of the app.
 
 ## Who decides
@@ -60,7 +60,7 @@ These scripts must exist from phase 1 on. The publishing workflow uses them.
 
 1. `npm run check` and `npm run build` pass.
 2. Open the built app in Chrome (`$CHROME_PATH`) at 390 x 844 with touch. Go through every point under "Done when" of the phase.
-3. Take screenshots, look at them and compare them with `docs/design.png`. Fix differences.
+3. Take screenshots, look at them and compare them with `docs/design-v2.png` (editor) or `docs/design.png` (everything else). Fix differences.
 4. Read your own changes once as a strict reviewer. Fix real problems.
 5. Update the pull request.
 
