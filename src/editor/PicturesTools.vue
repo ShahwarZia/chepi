@@ -1,5 +1,5 @@
 <template>
-  <template v-if="editor.selectedSlot !== null">
+  <div v-if="editor.selectedSlot !== null" class="selected">
     <div class="choices">
       <button class="label" @click="input?.open()">
         <span><AppIcon name="photo" :size="28" :stroke="1.8" /></span>{{ t('editor.replace') }}
@@ -16,9 +16,12 @@
         <span><AppIcon name="remove" :size="28" :stroke="1.8" /></span>{{ t('editor.remove') }}
       </button>
     </div>
-    <p class="hint" role="status">{{ t(editor.swapping ? 'editor.hintSwap' : 'editor.hintMove') }}</p>
-  </template>
-  <p v-else class="nothing">{{ t('editor.hintSelect') }}</p>
+    <p class="hint" role="status">{{ editor.swapping ? t('editor.hintSwap') : '' }}</p>
+  </div>
+  <div v-else class="nothing">
+    <p>{{ t('editor.hintSelect') }}</p>
+    <p>{{ t('editor.hintMove') }}</p>
+  </div>
   <PhotoInput ref="input" @pick="([file]) => file && editor.replaceSelected(file)" />
 </template>
 
@@ -66,18 +69,22 @@ button[aria-pressed='true'] span {
   box-shadow: var(--chosen);
 }
 
-.hint,
-.nothing {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.hint {
-  height: 44px;
-}
-
+.selected,
 .nothing {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.selected {
+  position: relative;
+}
+
+/* Only there while swapping. It lies in the free space, so that the buttons do not move. */
+.hint {
+  position: absolute;
+  inset: auto 0 0;
 }
 </style>

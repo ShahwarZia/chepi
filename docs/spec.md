@@ -119,13 +119,13 @@ A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only
 
 ### 3.4 Pictures mode
 
-- Nothing selected: "Tap a photo to change it." centred in the whole panel.
-- Tapping a photo selects it and shows **Replace, Swap, Remove** as circles of 56 px in `#e5e4e0` with 28 px icons, 28 px apart. Below, in place of the groups: "Drag to move, pinch to zoom."
+- Nothing selected: two lines centred in the whole panel: "Tap a photo to change it." and "Drag to move, pinch to zoom."
+- Tapping a photo selects it and shows **Replace, Swap, Remove** as circles of 56 px in `#e5e4e0` with 28 px icons, 28 px apart, centred in the whole panel. No text below them.
 - One finger moves the photo inside its frame, two fingers zoom, from 1x to 4x.
 - The photo always fills its frame. It is never stretched, and no empty area can appear.
 - At 1x it only moves along its longer side. When zoomed in, it moves in every direction.
 - When a slot changes size, the chosen centre point stays in the middle whenever possible.
-- **Swap:** tap Swap, then the other photo. Meanwhile the line below says "Tap the photo to swap with." Tapping Swap again cancels.
+- **Swap:** tap Swap, then the other photo. Meanwhile a line below the buttons says "Tap the photo to swap with." Tapping Swap again cancels.
 - **Remove:** the slot stays and shows a plus. Tapping it adds photos.
 - **Several photos:** tapping an empty place lets the user choose several photos. The first goes into that place, the others into the other empty places in reading order, the rest into the tray. One trip to the library is one undo step. Replace and own stickers still take one picture.
 - **At most 9 photos per collage**, including the tray. If more are chosen, the first ones are used and a message says so.
@@ -154,8 +154,12 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
 - **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo. An iPhone draws them correctly in the saved picture.
 - **Amount:** 100, in the groups Party, Love, Nature, Food and Decoration. The list is in `src/stickers/library.ts`.
 - **Own stickers:** PNGs with a transparent background, stored as PNGs of at most 2000 px on the long side. A picture without transparency gives a message.
-- **Cut-outs:** copied in the Photos app, then added with the tile **Paste**. Backup: the tile **Photos** to choose a saved cut-out. Both are 72 x 68 px. Until phase 10 they are the first two tiles of every group.
-- **Recent (phase 10):** the first group. It shows Paste and Photos, which then only stand here, and the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text next to the two tiles says that used stickers appear here.
+- **Cut-outs:** copied in the Photos app, then added with the tile **Paste**. Backup: the tile **Photos** to choose a saved cut-out. Both are 72 x 68 px and only stand in Custom.
+- **Custom:** the first group. It shows Paste and Photos, then the last 20 imported stickers, newest first. Tapping one adds it again. While there are none, a short text next to the two tiles says that they appear here.
+  - The list belongs to the whole app, not to one collage. Cut-outs from older collages are in it too.
+  - Its pictures stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
+- Stickers opens in Party until phase 10.
+- **Recent (phase 10):** a group before Custom. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here.
   - The list belongs to the whole app, not to one collage.
   - Pictures of own stickers in this list stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
 - **Dragging (test in phase 10):** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste. If iOS does not allow it in a home screen app, it is removed again.

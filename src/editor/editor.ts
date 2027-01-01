@@ -32,11 +32,12 @@ import { addStep, changeAllSteps, changeStepsFrom, type History, redo, startHist
 import type { Line, Segment } from '../model/lines'
 import type { Gesture } from '../model/placement'
 import type { FrameGesture } from '../model/polaroids'
-import type { StickerPicture } from '../model/stickers'
+import type { ImportedSticker, StickerPicture } from '../model/stickers'
 import { NoTransparencyError } from '../photos/copies'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
 import { isStorageFull, loadPicture, saveCollage, type StoredCollage } from '../storage/database'
+import { useImportedStore } from '../storage/imported'
 import { useAppStore } from '../ui/app'
 
 /** `slot` is null for a cut-out, which becomes a sticker, and -1 for a photo that has no place yet. */
@@ -53,6 +54,7 @@ export type Mode = 'pictures' | 'frames' | 'stickers'
 /** The open collage, its history and the photos that are still being opened. */
 export const useEditorStore = defineStore('editor', () => {
   const app = useAppStore()
+  const imported = useImportedStore()
   const { t } = i18n.global
 
   const history = shallowRef<History<Collage> | null>(null)
@@ -140,6 +142,7 @@ export const useEditorStore = defineStore('editor', () => {
   let savedState: Collage | null = null
   let saving: Promise<void> = Promise.resolve()
   const unsavedPhotos = new Map<string, OpenedPhoto>()
+  let unsavedStickers: ImportedSticker[] = []
   const saveFailed = ref(false)
   let askedForStorage = false
   const askingToLeave = ref(false)
@@ -162,10 +165,13 @@ export const useEditorStore = defineStore('editor', () => {
 
   async function store(stored: StoredCollage, thisVisit: number) {
     const photos = [...unsavedPhotos.values()]
+    const stickers = unsavedStickers
     try {
-      await saveCollage(stored, photos)
+      await saveCollage(stored, photos, stickers)
+      if (stickers.length > 0) void imported.load()
       if (visit !== thisVisit) return
       for (const photo of photos) unsavedPhotos.delete(photo.id)
+      unsavedStickers = unsavedStickers.filter((sticker) => !stickers.includes(sticker))
       if (savedState === stored.collage) saveFailed.value = false
       if (!askedForStorage) {
         // Asks the phone not to delete the collages. It may say no, and the app works anyway.
@@ -241,16 +247,19 @@ export const useEditorStore = defineStore('editor', () => {
     mode.value = 'pictures'
     select(null)
     app.screen = 'editor'
+    for (const pictureId of pictureIds(stored.collage)) showPicture(pictureId)
+  }
+
+  /** Loads a stored picture for the collage on the screen. */
+  function showPicture(pictureId: string) {
     const thisVisit = visit
-    for (const pictureId of pictureIds(stored.collage)) {
-      loadPicture(pictureId, 'screen')
-        .then((picture) => {
-          if (visit !== thisVisit) return
-          if (picture) urls.add(pictureId, picture)
-          else app.tell(t('messages.pictureMissing'))
-        })
-        .catch(() => app.tell(t('messages.notLoaded')))
-    }
+    loadPicture(pictureId, 'screen')
+      .then((picture) => {
+        if (visit !== thisVisit) return
+        if (picture) urls.add(pictureId, picture)
+        else app.tell(t('messages.pictureMissing'))
+      })
+      .catch(() => app.tell(t('messages.notLoaded')))
   }
 
   /** Goes back to the start screen, but only when nothing would be lost. */
@@ -273,6 +282,7 @@ export const useEditorStore = defineStore('editor', () => {
     worthKeeping = false
     savedState = null
     unsavedPhotos.clear()
+    unsavedStickers = []
     saveFailed.value = false
     askingToLeave.value = false
     jobs.value = []
@@ -456,9 +466,17 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function addOwnSticker(file: Blob) {
-    const done = ({ id: pictureId, width, height }: OpenedPhoto) =>
+    const done = ({ id: pictureId, width, height }: OpenedPhoto) => {
+      // Before the sticker is added, because that already saves the collage.
+      unsavedStickers = [...unsavedStickers, { id: pictureId, width, height, importedAt: Date.now() }]
       addSticker({ kind: 'own', id: pictureId, width, height })
+    }
     void openPhotos([{ file, slot: null, adds: false, done }])
+  }
+
+  function addImportedSticker({ id: pictureId, width, height }: ImportedSticker) {
+    if (!urls.get(pictureId)) showPicture(pictureId)
+    addSticker({ kind: 'own', id: pictureId, width, height })
   }
 
   function tapSticker(stickerId: string) {
@@ -570,6 +588,7 @@ export const useEditorStore = defineStore('editor', () => {
     openingSticker,
     addSticker,
     addOwnSticker,
+    addImportedSticker,
     tapSticker,
     removeSelectedSticker,
     beginSticker,

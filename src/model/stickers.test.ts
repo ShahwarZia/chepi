@@ -16,7 +16,7 @@ import {
   stickerAt,
   stickerPlaces,
 } from './collage'
-import { STICKER_LIMITS, type StickerPicture } from './stickers'
+import { latestImported, STICKER_LIMITS, type StickerPicture } from './stickers'
 
 const random = (min: number, max: number) => min + Math.random() * (max - min)
 const GRID = { direction: 'rows' as const, bands: [{ size: 1, cells: [1] }] }
@@ -101,4 +101,9 @@ test('the pictures of cut-outs are kept, and older collages have no stickers', (
   const { stickers: _, ...old } = two
   expect(pictureIds(old)).toEqual([])
   expect(completeCollage(old).stickers).toEqual([])
+})
+
+test('the 20 latest imported stickers are kept, the newest first', () => {
+  const all = Array.from({ length: 25 }, (_, index) => ({ id: `${index}`, width: 1, height: 1, importedAt: index }))
+  expect(latestImported(all).map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, index) => `${24 - index}`))
 })

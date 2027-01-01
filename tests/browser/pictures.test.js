@@ -47,7 +47,7 @@ test('one finger moves, two fingers zoom up to 4x, and the page stays still', as
   expect(moved[0]).toBe(before[0])
   expect(moved[1]).toBeGreaterThan(before[1])
   expect(await button('Photo 1').getAttribute('aria-pressed')).toBe('true')
-  await page.getByText('Drag to move, pinch to zoom.').waitFor()
+  await button('Replace').waitFor()
 
   await touch(page, cdp, [[[x - 10, y], [x - 150, y]], [[x + 10, y], [x + 150, y]]])
   const zoomed = await viewBox(0)
