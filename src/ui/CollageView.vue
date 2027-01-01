@@ -20,14 +20,10 @@
         </g>
         <rect v-else v-bind="rect" :rx="radius" class="empty" />
       </template>
-      <image
-        v-for="{ id: stickerId, href, place } in stickers"
-        :key="stickerId"
-        v-bind="place.frame"
-        :href
-        :transform="turned(place)"
-        preserveAspectRatio="none"
-      />
+      <template v-for="{ id: stickerId, href, text, place } in stickers" :key="stickerId">
+        <TextView v-if="text" class="text" :content="text" :frame="place.frame" :transform="turned(place)" />
+        <image v-else v-bind="place.frame" :href :transform="turned(place)" preserveAspectRatio="none" />
+      </template>
     </svg>
     <CollageBackground
       v-if="hasBackground"
@@ -48,6 +44,7 @@ import { patternArea } from '../model/patterns'
 import { visibleRect } from '../model/placement'
 import { centerOf, type Place } from '../model/polaroids'
 import { stickerUrl } from '../stickers/library'
+import TextView from '../text/TextView.vue'
 import CollageBackground from './CollageBackground.vue'
 import PolaroidPaper from './PolaroidPaper.vue'
 
@@ -109,7 +106,8 @@ const stickers = computed(() => {
   return collage.stickers.map(({ id, picture }, index) => ({
     id,
     place: places[index]!,
-    href: picture.kind === 'own' ? url(picture.id) : stickerUrl(picture.name),
+    text: picture.kind === 'text' ? picture : null,
+    href: picture.kind === 'own' ? url(picture.id) : picture.kind === 'library' ? stickerUrl(picture.name) : undefined,
   }))
 })
 

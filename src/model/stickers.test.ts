@@ -74,14 +74,14 @@ test('tapping or moving brings a covered sticker to the front', () => {
 })
 
 test('the topmost sticker is found, and a small one can be touched beside it', () => {
-  expect(stickerAt(two, { x: 1300, y: 1600 }, 0)).toBe('b')
-  expect(stickerAt(two, { x: 960, y: 1260 }, 0)).toBe('a')
-  expect(stickerAt(two, { x: 20, y: 20 }, 0)).toBe(null)
+  expect(stickerAt(two, { x: 1300, y: 1600 }, 0, 'sticker')).toBe('b')
+  expect(stickerAt(two, { x: 960, y: 1260 }, 0, 'sticker')).toBe('a')
+  expect(stickerAt(two, { x: 20, y: 20 }, 0, 'sticker')).toBe(null)
   const small = moveStickerIn(addStickerTo(empty, 'a', heart), 'a', { ...still, scale: 0.01 })
   const canvas = canvasSize('4:5')
   const beside = { x: canvas.width / 2 + 140, y: canvas.height / 2 }
-  expect(stickerAt(small, beside, 0)).toBe(null)
-  expect(stickerAt(small, beside, 157)).toBe('a')
+  expect(stickerAt(small, beside, 0, 'sticker')).toBe(null)
+  expect(stickerAt(small, beside, 157, 'sticker')).toBe('a')
 })
 
 test('stickers stay when the layout or the shape changes, and can be removed', () => {

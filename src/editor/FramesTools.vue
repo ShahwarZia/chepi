@@ -2,7 +2,13 @@
   <LayoutOptions v-if="group === 'layout'" :layout-id="collage.layoutId" />
   <ShapeOptions v-else-if="group === 'shape'" :shape="collage.shape" />
   <BorderOptions v-else-if="group === 'borders'" :collage />
-  <ColorOptions v-else-if="group === 'color'" :color="collage.style.color" :covered="collage.style.photo !== null" />
+  <ColorOptions
+    v-else-if="group === 'color'"
+    :color="collage.style.color"
+    :covered="collage.style.photo !== null"
+    @change="editor.changeStyle({ color: $event })"
+    @preview="editor.previewStyle({ color: $event })"
+  />
   <PatternOptions v-else :collage />
   <GroupRow v-model="group" :label="t('editor.frameGroups')" :groups />
 </template>
@@ -13,6 +19,7 @@ import { useI18n } from 'vue-i18n'
 import type { Collage } from '../model/collage'
 import BorderOptions from './BorderOptions.vue'
 import ColorOptions from './ColorOptions.vue'
+import { useEditorStore } from './editor'
 import GroupRow from './GroupRow.vue'
 import LayoutOptions from './LayoutOptions.vue'
 import PatternOptions from './PatternOptions.vue'
@@ -22,6 +29,7 @@ type Group = 'layout' | 'shape' | 'borders' | 'color' | 'pattern'
 
 const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()
+const editor = useEditorStore()
 
 const groups = computed(() => {
   const all: { id: Group; name: string }[] = [

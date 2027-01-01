@@ -2,12 +2,12 @@
   <div class="stage" v-on="gestures.on" @drop="drop" @click="editor.select(null)" @click.capture="gestures.clickCapture">
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
-      <template v-if="editor.mode === 'stickers' && editor.selectedWaiting === null">
+      <template v-if="movesStickers && editor.selectedWaiting === null">
         <button
-          v-for="({ id, label, style }, index) in stickers"
+          v-for="{ id, label, style } in stickers"
           :key="id"
           class="slot sticker"
-          :style="{ ...style, zIndex: index }"
+          :style
           :aria-label="label"
           :aria-pressed="id === editor.selectedSticker"
           @click.stop="editor.tapSticker(id)"
@@ -39,12 +39,12 @@
         @move="editor.selectedFrame !== null && editor.movePolaroid(editor.selectedFrame, $event)"
       />
       <SelectionFrame
-        v-if="selectedSticker"
+        v-if="selectedSticker && !editor.writing"
         v-bind="selectedSticker"
         :shape="collage.shape"
         :area="area.frame"
         light
-        :delete-label="t('editor.deleteSticker')"
+        :delete-label="editor.mode === 'text' ? t('editor.deleteText') : t('editor.deleteSticker')"
         @move="editor.selectedSticker !== null && editor.moveSticker(editor.selectedSticker, $event)"
         @delete="editor.removeSelectedSticker"
       />
@@ -60,6 +60,7 @@ import { useI18n } from 'vue-i18n'
 import { canvasSize, type Rect } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, slotAt, stickerAt, stickerPlaces } from '../model/collage'
 import type { Place } from '../model/polaroids'
+import { isText, type Sticker } from '../model/stickers'
 import PhotoInput from '../photos/PhotoInput.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import CanvasFrame from '../ui/CanvasFrame.vue'
@@ -116,16 +117,24 @@ const selectedPolaroid = computed(() => {
   return canMovePolaroids.value && place ? { place, css: onCanvas(place) } : null
 })
 
+/** Text mode moves the texts, Stickers mode all others. */
+const movesStickers = computed(() => editor.mode === 'stickers' || editor.mode === 'text')
+
+function labelOf({ picture }: Sticker): string {
+  if (picture.kind === 'text') return picture.text
+  return picture.kind === 'own' ? t('editor.ownSticker') : t(`stickers.${picture.name}`)
+}
+
 const stickers = computed(() => {
   const all = stickerPlaces(collage)
-  return collage.stickers.map(({ id, picture }, index) => {
+  return collage.stickers.flatMap((sticker, index) => {
+    if (isText(sticker) !== (editor.mode === 'text')) return []
     const place = all[index]!
-    const label = picture.kind === 'own' ? t('editor.ownSticker') : t(`stickers.${picture.name}`)
-    return { id, label, place, style: onCanvas(place) }
+    return [{ id: sticker.id, label: labelOf(sticker), place, style: { ...onCanvas(place), zIndex: index } }]
   })
 })
 const selectedSticker = computed(() => {
-  const found = stickers.value.find(({ id }) => editor.mode === 'stickers' && id === editor.selectedSticker)
+  const found = stickers.value.find(({ id }) => movesStickers.value && id === editor.selectedSticker)
   return found ? { place: found.place, css: found.style } : null
 })
 
@@ -153,11 +162,16 @@ const polaroidGestures = useFingers<number>({
 })
 const stickerGestures = useFingers<string>({
   ...area,
-  enabled: () => editor.mode === 'stickers',
+  enabled: () => movesStickers.value,
   pick: (finger, count, current) =>
     (count > 1 ? editor.selectedSticker : null) ??
     current ??
-    stickerAt(collage, finger, 22 * unitsPerPixel(area.frame(), collage.shape)),
+    stickerAt(
+      collage,
+      finger,
+      22 * unitsPerPixel(area.frame(), collage.shape),
+      editor.mode === 'text' ? 'text' : 'sticker',
+    ),
   begin: editor.beginSticker,
   move: editor.moveSticker,
 })
@@ -165,7 +179,8 @@ const lineDrag = useLineDrag({ ...area, enabled: () => canMoveLines.value })
 
 const gestures = computed(() => {
   const frames = isFree.value ? polaroidGestures : lineDrag
-  const { clickCapture, ...on } = { pictures: photoGestures, frames, stickers: stickerGestures }[editor.mode]
+  const all = { pictures: photoGestures, frames, stickers: stickerGestures, text: stickerGestures }
+  const { clickCapture, ...on } = all[editor.mode]
   return { clickCapture, on }
 })
 

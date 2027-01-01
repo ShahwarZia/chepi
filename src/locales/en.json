@@ -67,7 +67,19 @@
     "colour": "Colour",
     "pattern": "Pattern",
     "paste": "Paste",
-    "fromPhotos": "Photos"
+    "fromPhotos": "Photos",
+    "text": "Text",
+    "addText": "Add text",
+    "yourText": "Your text",
+    "done": "Done",
+    "deleteText": "Delete text",
+    "textGroups": "Text settings",
+    "font": "Font",
+    "style": "Style",
+    "label": "Label",
+    "alignLeft": "Left",
+    "alignCenter": "Centre",
+    "alignRight": "Right"
   },
   "style": {
     "between": "Between",
@@ -85,6 +97,14 @@
     "sage": "Sage",
     "nightBlue": "Night blue",
     "own": "Own colour"
+  },
+  "fonts": {
+    "hanken": "Hanken Grotesk",
+    "caveat": "Caveat",
+    "dmSerif": "DM Serif Display",
+    "lobster": "Lobster",
+    "rubikMono": "Rubik Mono One",
+    "specialElite": "Special Elite"
   },
   "patterns": {
     "none": "None",

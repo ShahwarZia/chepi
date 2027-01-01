@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { onScreen, openCollage, savedPicture } from './collage.js'
+import { onScreen, openCollage, savedPicture, wrongPixels } from './collage.js'
 import { launch } from './phone.js'
 import { pick, samplePhotos } from './samples.js'
 
@@ -13,38 +13,6 @@ beforeAll(async () => {
   photos = await samplePhotos(browser, 5)
 })
 afterAll(() => browser.close())
-
-/**
- * How many percent of the pixels are clearly different, in the size of the screen. The average difference
- * says too little here: thin lines are always blurred differently, and hearts and stars are almost equal.
- */
-function wrongPixels(page, screen, saved) {
-  return page.evaluate(
-    async ([{ base64, box }, saved]) => {
-      const [x, y, width, height] = box.map(Math.round)
-      const pixels = async (base64, draw) => {
-        const context = new OffscreenCanvas(width, height).getContext('2d')
-        context.imageSmoothingQuality = 'high'
-        draw(context, await createImageBitmap(new Blob([Uint8Array.fromBase64(base64)])))
-        return context.getImageData(0, 0, width, height).data
-      }
-      const wanted = await pixels(saved.base64, (context, bitmap) => context.drawImage(bitmap, 0, 0, width, height))
-      const results = []
-      // Chrome moves a collage by up to one pixel if its edge lies between two pixels.
-      for (const [left, top] of [0, -1, 1].flatMap((left) => [0, -1, 1].map((top) => [left, top]))) {
-        const found = await pixels(base64, (context, bitmap) => context.drawImage(bitmap, -x - left, -y - top))
-        let wrong = 0
-        for (let i = 0; i < found.length; i += 4) {
-          const sum = [0, 1, 2].reduce((sum, color) => sum + Math.abs(found[i + color] - wanted[i + color]), 0)
-          if (sum / 3 > 90) wrong++
-        }
-        results.push((wrong / (width * height)) * 100)
-      }
-      return Math.min(...results)
-    },
-    [screen, saved],
-  )
-}
 
 // Each shape gets other patterns, and every pattern is in at least two shapes.
 test.each(SHAPES.map((shape, index) => [shape, index]))(

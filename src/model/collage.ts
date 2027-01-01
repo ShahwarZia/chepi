@@ -15,7 +15,7 @@ import {
   type Polaroids,
   turn,
 } from './polaroids'
-import { addSticker, moveSticker, type Sticker, type StickerPicture, stickerPlace, stickerToFront } from './stickers'
+import { addSticker, isText, moveSticker, putText, type Sticker, type StickerPicture, type TextSticker, stickerPlace, stickerToFront } from './stickers'
 
 export const MAX_PHOTOS = 9
 
@@ -43,6 +43,7 @@ export type Collage = {
   /** Photos that have no place in the current layout. */
   tray: PlacedPhoto[]
   /** From the back to the front, always above the photos. */
+  /** Stickers and texts, from the back to the front */
   stickers: Sticker[]
 }
 
@@ -265,10 +266,11 @@ export function stickerPlaces(collage: Collage): Place[] {
   return collage.stickers.map((sticker) => stickerPlace(sticker, canvas))
 }
 
-/** The topmost sticker at a point. A small one can be touched up to `reach` from its centre. */
-export function stickerAt(collage: Collage, point: Point, reach: number): string | null {
+/** The topmost text or the topmost sticker at a point. A small one can be touched up to `reach` from its centre. */
+export function stickerAt(collage: Collage, point: Point, reach: number, kind: 'text' | 'sticker'): string | null {
   const places = stickerPlaces(collage)
-  const index = places.findLastIndex(({ frame, photo, angle }) => {
+  const index = places.findLastIndex(({ frame, photo, angle }, place) => {
+    if (isText(collage.stickers[place]!) !== (kind === 'text')) return false
     const center = centerOf(frame)
     const width = Math.max(frame.width, reach * 2)
     const height = Math.max(frame.height, reach * 2)
@@ -280,6 +282,10 @@ export function stickerAt(collage: Collage, point: Point, reach: number): string
 
 export function addStickerTo(collage: Collage, id: string, picture: StickerPicture, at?: Point): Collage {
   return withStickers(collage, addSticker(collage.stickers, id, picture, at))
+}
+
+export function putTextOn(collage: Collage, text: TextSticker): Collage {
+  return withStickers(collage, putText(collage.stickers, text))
 }
 
 export function bringStickerToFront(collage: Collage, id: string): Collage {

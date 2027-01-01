@@ -1,9 +1,10 @@
-import { canvasSize } from '../model/canvas'
+import { canvasSize, type Rect } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
 import { patternArea, patternPaths, secondColor } from '../model/patterns'
 import { placeInMiddle, visibleRect } from '../model/placement'
 import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
 import type { Sticker } from '../model/stickers'
+import { drawText } from '../model/text'
 import { toBlob } from '../photos/toBlob'
 
 const QUALITY = 0.92
@@ -32,12 +33,24 @@ function drawPaper(context: OffscreenCanvasRenderingContext2D, { frame, angle }:
 export type Sources = {
   /** A photo or an own sticker, in full size */
   load: (pictureId: string) => Promise<ArrayBuffer | undefined>
-  /** A sticker from the library. Only the page can open these, not a worker. */
-  librarySticker: (sticker: Sticker) => Promise<CanvasImageSource>
+  /** A sticker from the library or a text. Only the page can draw these, not a worker. */
+  fromPage: (sticker: Sticker) => Promise<CanvasImageSource>
 }
 
-async function openSticker(sticker: Sticker, { load, librarySticker }: Sources): Promise<CanvasImageSource> {
-  if (sticker.picture.kind === 'library') return librarySticker(sticker)
+/** The area of the picture of a sticker. Some letters reach a little over the frame of their text. */
+export function pictureArea({ picture }: Sticker, { frame }: Place): Rect {
+  if (picture.kind !== 'text') return frame
+  const margin = drawText(picture, frame).fontSize / 2
+  return {
+    x: frame.x - margin,
+    y: frame.y - margin,
+    width: frame.width + 2 * margin,
+    height: frame.height + 2 * margin,
+  }
+}
+
+async function openSticker(sticker: Sticker, { load, fromPage }: Sources): Promise<CanvasImageSource> {
+  if (sticker.picture.kind !== 'own') return fromPage(sticker)
   const png = await load(sticker.picture.id)
   if (!png) throw new Error('A sticker is missing')
   return createImageBitmap(toBlob(png))
@@ -127,7 +140,7 @@ export async function renderCollage(collage: Collage, sources: Sources): Promise
   const stickers = stickerPlaces(collage)
   for (const [index, sticker] of collage.stickers.entries()) {
     const place = stickers[index]!
-    const { x, y, width, height } = place.frame
+    const { x, y, width, height } = pictureArea(sticker, place)
     const image = await openSticker(sticker, sources)
     context.save()
     turnCanvas(context, place)

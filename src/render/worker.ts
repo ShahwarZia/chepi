@@ -6,8 +6,8 @@ export type RenderTask = {
   collage: Collage
   /** Pictures that are not stored yet. The worker loads all others itself. */
   unsaved: Map<string, ArrayBuffer>
-  /** The stickers from the library, by the id of the sticker */
-  stickers: Map<string, ImageBitmap>
+  /** The stickers from the library and the texts, by the id of the sticker */
+  drawn: Map<string, ImageBitmap>
 }
 /** Null if the picture could not be made. */
 export type RenderAnswer = Blob | null
@@ -18,11 +18,11 @@ const worker = self as unknown as {
   postMessage(message: RenderAnswer): void
 }
 
-worker.onmessage = async ({ data: { collage, unsaved, stickers } }) => {
+worker.onmessage = async ({ data: { collage, unsaved, drawn } }) => {
   const picture = await renderCollage(collage, {
     load: async (id) => unsaved.get(id) ?? loadPicture(id, 'full'),
-    librarySticker: async ({ id }) => {
-      const bitmap = stickers.get(id)
+    fromPage: async ({ id }) => {
+      const bitmap = drawn.get(id)
       if (!bitmap) throw new Error('A sticker is missing')
       return bitmap
     },
