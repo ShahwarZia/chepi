@@ -1,5 +1,6 @@
 :root {
-  --safe-top: env(safe-area-inset-top, 0px);
+  /* In a browser tab there is no status bar, only a small distance to the edge. */
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --phone-width: 430px;
 }
