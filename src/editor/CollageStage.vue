@@ -1,5 +1,5 @@
 <template>
-  <div class="stage" v-on="gestures.on" @click="editor.select(null)" @click.capture="gestures.clickCapture">
+  <div class="stage" v-on="gestures.on" @drop="drop" @click="editor.select(null)" @click.capture="gestures.clickCapture">
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
       <template v-if="editor.mode === 'stickers' && editor.selectedWaiting === null">
@@ -66,7 +66,7 @@ import CanvasFrame from '../ui/CanvasFrame.vue'
 import CollageView from '../ui/CollageView.vue'
 import { useEditorStore } from './editor'
 import GridLines from './GridLines.vue'
-import { unitsPerPixel } from './screenPosition'
+import { toCanvas, unitsPerPixel } from './screenPosition'
 import SelectionFrame from './SelectionFrame.vue'
 import { useFingers } from './useFingers'
 import { useLineDrag } from './useLineDrag'
@@ -168,6 +168,16 @@ const gestures = computed(() => {
   const { clickCapture, ...on } = { pictures: photoGestures, frames, stickers: stickerGestures }[editor.mode]
   return { clickCapture, on }
 })
+
+/** A cut-out dragged from the Photos app. Outside the collage, it lands on the nearest edge. */
+function drop({ dataTransfer, clientX, clientY }: DragEvent) {
+  const file = dataTransfer?.files[0]
+  if (!file) return
+  const { width, height } = canvasSize(collage.shape)
+  const { x, y } = toCanvas(area.frame(), collage.shape, { x: clientX, y: clientY })
+  const within = (share: number) => Math.min(Math.max(share, 0), 1)
+  editor.addOwnSticker(file, { x: within(x / width), y: within(y / height) })
+}
 
 const input = useTemplateRef('input')
 let slotToFill = 0

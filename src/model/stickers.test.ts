@@ -16,7 +16,7 @@ import {
   stickerAt,
   stickerPlaces,
 } from './collage'
-import { latestImported, STICKER_LIMITS, type StickerPicture } from './stickers'
+import { latestImported, latestUsed, recentSticker, STICKER_LIMITS, type StickerPicture } from './stickers'
 
 const random = (min: number, max: number) => min + Math.random() * (max - min)
 const GRID = { direction: 'rows' as const, bands: [{ size: 1, cells: [1] }] }
@@ -106,4 +106,18 @@ test('the pictures of cut-outs are kept, and older collages have no stickers', (
 test('the 20 latest imported stickers are kept, the newest first', () => {
   const all = Array.from({ length: 25 }, (_, index) => ({ id: `${index}`, width: 1, height: 1, importedAt: index }))
   expect(latestImported(all).map(({ id }) => id)).toEqual(Array.from({ length: 20 }, (_, index) => `${24 - index}`))
+})
+
+test('a used sticker has one key for each picture, and the 20 last used are kept', () => {
+  const heart = { kind: 'library', name: 'red-heart' } as const
+  expect(recentSticker(heart, 1).key).toBe(recentSticker(heart, 2).key)
+  const own = { kind: 'own', id: 'red-heart', width: 1, height: 1 } as const
+  expect(recentSticker(own, 1).key).not.toBe(recentSticker(heart, 1).key)
+  const all = Array.from({ length: 25 }, (_, index) => recentSticker({ ...own, id: `${index}` }, index))
+  expect(latestUsed(all).map(({ usedAt }) => usedAt)).toEqual(Array.from({ length: 20 }, (_, index) => 24 - index))
+})
+
+test('a dropped sticker lies where it was dropped', () => {
+  const [sticker] = addStickerTo(createCollage('x', { direction: 'free', frames: [], order: [] }), 's', { kind: 'library', name: 'star' }, { x: 0.1, y: 0.9 }).stickers
+  expect(sticker).toMatchObject({ centerX: 0.1, centerY: 0.9 })
 })

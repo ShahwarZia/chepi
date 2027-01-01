@@ -93,7 +93,7 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ### 3.3 Modes and menu
 
-A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items. What is not built yet is hidden: Recent until phase 10, Pattern until phase 11, Text until phase 12.
+A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items. What is not built yet is hidden: Pattern until phase 11, Text until phase 12.
 
 **Rule for every mode:** choices on top, groups in the bottom row. No sub-menus and no Done button. Three looks with three meanings:
 
@@ -155,14 +155,14 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
 - **Amount:** 100, in the groups Party, Love, Nature, Food and Decoration. The list is in `src/stickers/library.ts`.
 - **Own stickers:** PNGs with a transparent background, stored as PNGs of at most 2000 px on the long side. A picture without transparency gives a message.
 - **Cut-outs:** copied in the Photos app, then added with the tile **Paste**. Backup: the tile **Photos** to choose a saved cut-out. Both are 72 x 68 px and only stand in Custom.
-- **Custom:** the first group. It shows Paste and Photos, then the last 20 imported stickers, newest first. Tapping one adds it again. While there are none, a short text next to the two tiles says that they appear here.
+- **Custom:** the group after Recent. It shows Paste and Photos, then the last 20 imported stickers, newest first. Tapping one adds it again. While there are none, a short text next to the two tiles says that they appear here.
   - The list belongs to the whole app, not to one collage. Cut-outs from older collages are in it too.
+  - A cut-out that was already imported is not stored or listed again. It moves to the front of Custom.
   - Its pictures stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
-- Stickers opens in Party until phase 10.
-- **Recent (phase 10):** a group before Custom. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here.
+- **Recent:** the first group. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here. While Recent is open, tapping a sticker does not move it to the front of the row, so that a second tap hits the same one.
   - The list belongs to the whole app, not to one collage.
   - Pictures of own stickers in this list stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
-- **Dragging (test in phase 10):** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste. If iOS does not allow it in a home screen app, it is removed again.
+- **Dragging:** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste.
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button.
 
 ### 3.8 Borders, colour and pattern

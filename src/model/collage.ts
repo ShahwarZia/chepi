@@ -249,8 +249,8 @@ export function stickerAt(collage: Collage, point: Point, reach: number): string
   return collage.stickers[index]?.id ?? null
 }
 
-export function addStickerTo(collage: Collage, id: string, picture: StickerPicture): Collage {
-  return withStickers(collage, addSticker(collage.stickers, id, picture))
+export function addStickerTo(collage: Collage, id: string, picture: StickerPicture, at?: Point): Collage {
+  return withStickers(collage, addSticker(collage.stickers, id, picture, at))
 }
 
 export function bringStickerToFront(collage: Collage, id: string): Collage {

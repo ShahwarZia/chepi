@@ -1,5 +1,6 @@
 <template>
-  <main v-if="editor.collage" class="screen">
+  <!-- A file that is dropped anywhere in the editor must not replace the app. CollageStage uses it. -->
+  <main v-if="editor.collage" class="screen" @dragenter.prevent @dragover.prevent @drop.prevent>
     <ScreenHeader :back-label="t('editor.back')" @back="editor.leave">
       <div class="steps">
         <button class="icon-button" :aria-label="t('editor.undo')" :disabled="!editor.canUndo" @click="editor.undoStep">
