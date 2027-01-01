@@ -1,0 +1,63 @@
+name: Publish
+
+# main is published as the real app, every other branch as the preview.
+on:
+  push:
+    branches-ignore: [gh-pages]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for the app
+        id: app
+        run: if [ -f package-lock.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.app.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - if: steps.app.outputs.ready == 'true'
+        name: Check and build
+        env:
+          REPO: ${{ github.event.repository.name }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ "$BRANCH" = main ]; then export BASE_PATH="/$REPO/"; else export BASE_PATH="/$REPO/preview/"; fi
+          npm ci
+          npm run check
+          npm run build
+
+      - if: steps.app.outputs.ready == 'true'
+        name: Put the result on gh-pages
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages
+          git worktree add -B gh-pages ../site origin/gh-pages
+          if [ "$BRANCH" = main ]; then
+            find ../site -mindepth 1 -maxdepth 1 ! -name .git ! -name preview -exec rm -rf {} +
+            cp -r dist/. ../site/
+          else
+            rm -rf ../site/preview
+            mkdir ../site/preview
+            cp -r dist/. ../site/preview/
+          fi
+          touch ../site/.nojekyll
+          cd ../site
+          git add -A
+          git diff --cached --quiet || git commit -m "Publish $BRANCH"
+          git push origin gh-pages
