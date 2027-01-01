@@ -1,0 +1,132 @@
+:root {
+  /* In a browser tab there is no status bar, only a small distance to the edge. */
+  --safe-top: max(env(safe-area-inset-top, 0px), 8px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --phone-width: 430px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html {
+  /* Scrolling inside lists is fine, zooming the page is not. */
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--grey-5);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text);
+  font-weight: var(--regular);
+  line-height: var(--line);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Fixed, so that iOS cannot scroll or bounce the page itself. */
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: var(--phone-width);
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--grey-4);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.icon-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.main-button {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: var(--radius-small);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: var(--semibold);
+}
+
+/* The large buttons below the collage */
+.tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.tool {
+  height: 112px;
+  border-radius: var(--radius-button);
+  background: var(--grey-3);
+  font-weight: var(--medium);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Small buttons in a row, one of them chosen */
+.chip {
+  height: 44px;
+  border-radius: var(--radius-small);
+  font-weight: var(--medium);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--grey-3);
+  font-weight: var(--semibold);
+}
+
+.swipe-row {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
