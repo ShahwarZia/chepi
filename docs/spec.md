@@ -37,6 +37,7 @@
 | `photos` | Opens photos and makes smaller copies |
 | `render` | Draws the collage data as the saved picture, on a canvas |
 | `storage` | Saves and loads collages |
+| `stickers` | The sticker files, their list and their licence |
 | `editor` | Editor screen, modes and gestures. The collage on screen is drawn with SVG |
 | `ui` | Colours and shared pieces |
 | `locales` | `en.json` |
@@ -121,7 +122,7 @@ A toggle below the collage: **Pictures, Frames, Stickers**. Each mode only moves
 ### 3.7 Stickers mode
 
 - **Library:** Microsoft Fluent Emoji, soft 3D look ("Color"), SVG, MIT licence. The licence text stays in the repo.
-- **Amount:** about 80, in the groups Party, Love, Nature and Food.
+- **Amount:** 100, in the groups Party, Love, Nature, Food and Decoration. The list is in `src/stickers/library.ts`.
 - **Own stickers:** PNGs with a transparent background.
 - **Cut-outs:** copied in the Photos app, then added with a **Paste** button. Backup: choose a saved cut-out.
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button.
@@ -219,4 +220,4 @@ A new version loads in the background and is used the next time the app starts.
 
 ## 6. Not in version 1
 
-Text, photo editing, AI, pattern or photo backgrounds, decorative sticker packs, "show whole photo" button, second language.
+Text, photo editing, AI, pattern or photo backgrounds, more sticker packs, "show whole photo" button, second language.
