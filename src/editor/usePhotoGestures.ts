@@ -1,3 +1,4 @@
+import { onUnmounted } from 'vue'
 import { canvasSize } from '../model/canvas'
 import { type Collage, collageRects } from '../model/collage'
 import type { Point } from '../model/placement'
@@ -104,6 +105,8 @@ export function usePhotoGestures({ frame, collage, enabled }: Options) {
     if (suppressClick) event.stopPropagation()
     suppressClick = false
   }
+
+  onUnmounted(() => editor.endGesture())
 
   return { pointerdown, pointermove, pointerup, pointercancel: pointerup, clickCapture }
 }

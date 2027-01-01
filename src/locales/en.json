@@ -10,7 +10,15 @@
     "emptyTitle": "No collages yet",
     "emptyText": "Put a few photos together. Your collages will wait for you here.",
     "pickPhotos": "Pick photos",
-    "pickLayout": "Pick a layout"
+    "pickLayout": "Pick a layout",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "menu": "Menu for {name}",
+    "menuTitle": "Collage",
+    "copy": "Copy",
+    "delete": "Delete",
+    "deleteQuestion": "Delete this collage?",
+    "keep": "Keep"
   },
   "layouts": {
     "title": "Pick a layout",
@@ -34,10 +42,32 @@
     "remove": "Remove",
     "hintSelect": "Tap a photo to change it.",
     "hintMove": "Drag the photo to move it. Pinch to zoom.",
-    "hintSwap": "Tap the photo to swap with."
+    "hintSwap": "Tap the photo to swap with.",
+    "save": "Save",
+    "leaveQuestion": "This collage is not saved. Leave anyway?",
+    "stay": "Stay",
+    "leave": "Leave without saving"
+  },
+  "save": {
+    "title": "Your collage",
+    "back": "Back to editing",
+    "picture": "The finished collage",
+    "preparing": "Preparing the picture …",
+    "failed": "The picture could not be made. Please go back and try again.",
+    "shareOrHold": "You can also press and hold the picture to save it.",
+    "hold": "Press and hold the picture to save it.",
+    "share": "Share"
   },
   "messages": {
     "tooMany": "A collage has up to {max} photos. The first {max} are used.",
-    "notOpened": "{n} photo could not be opened. Please try another one. | {n} photos could not be opened. Please try others."
+    "notOpened": "{n} photo could not be opened. Please try another one. | {n} photos could not be opened. Please try others.",
+    "stillOpening": "One moment, your photos are still being opened.",
+    "noSpace": "Your phone has no space left, so this collage is not saved. Keep it open and free some space.",
+    "noSpaceForCopy": "Your phone has no space left for a copy.",
+    "notSaved": "This collage could not be saved. Keep it open, the next change tries again.",
+    "notLoaded": "Your collages could not be loaded. Please close the app and open it again.",
+    "notCopied": "The collage could not be copied.",
+    "notDeleted": "The collage could not be deleted.",
+    "notShared": "Sharing did not work. Press and hold the picture to save it."
   }
 }

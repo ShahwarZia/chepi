@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { type Layout, layoutsFor } from '../layouts/grids'
 import { i18n } from '../locales/i18n'
 import type { Shape } from '../model/canvas'
@@ -9,6 +9,7 @@ import {
   createCollage,
   MAX_PHOTOS,
   movePhotoInSlot,
+  photosOf,
   removePhoto,
   replacePhoto,
   setLayout,
@@ -19,6 +20,7 @@ import { addStep, changeAllSteps, type History, redo, startHistory, undo } from 
 import type { Gesture } from '../model/placement'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
+import { isStorageFull, loadPicture, saveCollage, type StoredCollage } from '../storage/database'
 import { useAppStore } from '../ui/app'
 
 type PhotoJob = { file: File; slot: number; done: (photo: OpenedPhoto) => void }
@@ -73,6 +75,7 @@ export const useEditorStore = defineStore('editor', () => {
       if (visit !== thisVisit) return
       if (photo) {
         urls.add(photo.id, photo.screen)
+        unsavedPhotos.set(photo.id, photo)
         job.done(photo)
       } else {
         failed++
@@ -82,6 +85,59 @@ export const useEditorStore = defineStore('editor', () => {
     }
     progress.value = null
     if (failed > 0) app.tell(t('messages.notOpened', failed))
+  }
+
+  // --- Saving ---------------------------------------------------------------------------------
+
+  /** Null until the user has chosen a layout. Before that there is nothing to keep. */
+  let id: string | null = null
+  /** An untouched empty collage is not worth keeping. */
+  let worthKeeping = false
+  let savedState: Collage | null = null
+  let saving: Promise<void> = Promise.resolve()
+  const unsavedPhotos = new Map<string, OpenedPhoto>()
+  const saveFailed = ref(false)
+  let askedForStorage = false
+  const askingToLeave = ref(false)
+
+  const canSave = computed(() => !progress.value && collage.value !== null && photosOf(collage.value).length > 0)
+
+  // Every change, undo and redo makes a new history, so no change can be forgotten.
+  watch(history, () => void save(), { flush: 'sync' })
+
+  function save(): Promise<void> {
+    const state = history.value?.present
+    if (!state || id === null || state === savedState) return saving
+    worthKeeping ||= photosOf(state).length > 0
+    if (!worthKeeping) return saving
+    savedState = state
+    saving = store({ id, changedAt: Date.now(), collage: state }, visit)
+    return saving
+  }
+
+  async function store(stored: StoredCollage, thisVisit: number) {
+    const photos = [...unsavedPhotos.values()]
+    try {
+      await saveCollage(stored, photos)
+      if (visit !== thisVisit) return
+      for (const photo of photos) unsavedPhotos.delete(photo.id)
+      if (savedState === stored.collage) saveFailed.value = false
+      if (!askedForStorage) {
+        // Asks the phone not to delete the collages. It may say no, and the app works anyway.
+        askedForStorage = true
+        navigator.storage?.persist?.().catch(() => undefined)
+      }
+    } catch (error) {
+      // A later change is already on its way and will try again with everything.
+      if (visit !== thisVisit || savedState !== stored.collage) return
+      savedState = null
+      saveFailed.value = true
+      app.tell(t(isStorageFull(error) ? 'messages.noSpace' : 'messages.notSaved'))
+    }
+  }
+
+  async function loadFullPhoto(photoId: string): Promise<ArrayBuffer | undefined> {
+    return unsavedPhotos.get(photoId)?.full ?? loadPicture(photoId, 'full')
   }
 
   // --- Starting and closing -------------------------------------------------------------------
@@ -108,15 +164,57 @@ export const useEditorStore = defineStore('editor', () => {
     app.screen = 'layouts'
   }
 
-  function chooseFirstLayout({ id, grid }: Layout) {
-    history.value = startHistory(collage.value ? setLayout(collage.value, id, grid) : createCollage(id, grid))
+  function chooseFirstLayout({ id: layoutId, grid }: Layout) {
+    id = crypto.randomUUID()
+    history.value = startHistory(
+      collage.value ? setLayout(collage.value, layoutId, grid) : createCollage(layoutId, grid),
+    )
     mode.value = 'pictures'
     select(null)
     app.screen = 'editor'
   }
 
+  function open(stored: StoredCollage) {
+    id = stored.id
+    worthKeeping = true
+    savedState = stored.collage
+    history.value = startHistory(stored.collage)
+    mode.value = 'pictures'
+    select(null)
+    app.screen = 'editor'
+    const thisVisit = visit
+    for (const photo of [...stored.collage.slots, ...stored.collage.tray]) {
+      if (!photo) continue
+      loadPicture(photo.id, 'screen')
+        .then((jpeg) => {
+          if (visit === thisVisit && jpeg) urls.add(photo.id, jpeg)
+        })
+        .catch(() => app.tell(t('messages.notLoaded')))
+    }
+  }
+
+  /** Goes back to the start screen, but only when nothing would be lost. */
+  async function leave() {
+    if (progress.value) {
+      app.tell(t('messages.stillOpening'))
+      return
+    }
+    endGesture()
+    const thisVisit = visit
+    await save()
+    if (visit !== thisVisit) return
+    if (saveFailed.value) askingToLeave.value = true
+    else close()
+  }
+
   function close() {
     visit++
+    id = null
+    worthKeeping = false
+    savedState = null
+    unsavedPhotos.clear()
+    saveFailed.value = false
+    askingToLeave.value = false
     jobs.value = []
     progress.value = null
     draft.value = null
@@ -239,7 +337,12 @@ export const useEditorStore = defineStore('editor', () => {
     startWithPhotos,
     startWithLayout,
     chooseFirstLayout,
+    open,
+    leave,
     close,
+    askingToLeave,
+    canSave,
+    loadFullPhoto,
     chooseLayout,
     chooseShape,
     addPhotoFrom,
