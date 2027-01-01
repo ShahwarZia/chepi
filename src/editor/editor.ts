@@ -229,7 +229,9 @@ export const useEditorStore = defineStore('editor', () => {
     for (const pictureId of pictureIds(stored.collage)) {
       loadPicture(pictureId, 'screen')
         .then((picture) => {
-          if (visit === thisVisit && picture) urls.add(pictureId, picture)
+          if (visit !== thisVisit) return
+          if (picture) urls.add(pictureId, picture)
+          else app.tell(t('messages.pictureMissing'))
         })
         .catch(() => app.tell(t('messages.notLoaded')))
     }

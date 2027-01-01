@@ -246,6 +246,34 @@ test('a collage from the version before the Polaroids opens as it was', async ()
   await context.close()
 })
 
+test('a picture that is missing on the phone gives a message and can be replaced', async () => {
+  const { context, page, button } = await openCollage(2)
+  await button('Back to my collages').tap()
+  await page.evaluate(async () => {
+    const done = (request) => new Promise((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const database = await done(indexedDB.open('chepi:/chepi/'))
+    const store = database.transaction('pictures', 'readwrite').objectStore('pictures')
+    const [[lost]] = await done(store.getAllKeys())
+    for (const size of ['full', 'screen', 'small']) await done(store.delete([lost, size]))
+    database.close()
+  })
+  await page.reload()
+  await button('Today, 2 photos').tap()
+  await page.getByText('A picture of this collage is missing').waitFor()
+  await button('OK').tap()
+  await expect.poll(() => openPhotos(page).count()).toBe(1)
+  for (const name of ['Photo 1', 'Photo 2']) {
+    await button(name).tap()
+    await pick(page, button('Replace'), [photos[2]])
+    await button('Undo').waitFor()
+    await expect.poll(() => button('Save').isVisible()).toBe(true)
+  }
+  await expect.poll(() => openPhotos(page).count()).toBe(2)
+  await button('Save').tap()
+  expect((await savedPicture(page)).width).toBe(2400)
+  await context.close()
+})
+
 test('share gets the finished picture directly after the tap', async () => {
   const { context, page, button } = await openCollage(2)
   await page.evaluate(() => {

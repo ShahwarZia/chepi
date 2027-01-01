@@ -1,5 +1,5 @@
 <template>
-  <div v-if="editor.collage" class="screen">
+  <main v-if="editor.collage" class="screen">
     <ScreenHeader :back-label="t('editor.back')" @back="editor.leave">
       <div class="steps">
         <button class="icon-button" :aria-label="t('editor.undo')" :disabled="!editor.canUndo" @click="editor.undoStep">
@@ -15,7 +15,7 @@
       </button>
     </ScreenHeader>
     <CollageStage :collage="editor.collage" />
-    <div class="modes">
+    <div class="modes" role="group" :aria-label="t('editor.modes')">
       <button :aria-pressed="editor.mode === 'pictures'" @click="editor.setMode('pictures')">
         {{ t('editor.pictures') }}
       </button>
@@ -47,7 +47,7 @@
       <button class="main" @click="editor.askingToLeave = false">{{ t('editor.stay') }}</button>
       <button @click="editor.close">{{ t('editor.leave') }}</button>
     </BottomSheet>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">

@@ -1,5 +1,5 @@
 <template>
-  <div class="screen">
+  <main class="screen">
     <ScreenHeader @back="editor.close">
       <h1>{{ t('layouts.title') }}</h1>
     </ScreenHeader>
@@ -18,7 +18,7 @@
       </button>
     </section>
     <p v-if="editor.progress" class="progress" role="status">{{ t('editor.opening', editor.progress) }}</p>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">

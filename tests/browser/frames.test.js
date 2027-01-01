@@ -144,6 +144,8 @@ test('style: one slider drag is one step, colours, and the limits keep room for 
   expect(await background()).toBe('#b93a58')
   await button('Corners').tap()
   await page.getByRole('slider', { name: 'Corners' }).fill('100')
+  // What a screen reader says instead of the raw number
+  expect(await page.getByRole('slider', { name: 'Corners' }).getAttribute('aria-valuetext')).toBe('10 percent')
   expect(await page.locator('.stage clipPath').count()).toBe(4)
 
   // The style is there again, even if the app is closed in the same moment.
