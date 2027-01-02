@@ -17,7 +17,9 @@
     "copy": "Copy",
     "delete": "Delete",
     "deleteQuestion": "Delete this collage?",
-    "keep": "Keep"
+    "keep": "Keep",
+    "saved": "Changes saved.",
+    "discard": "Discard changes"
   },
   "layouts": {
     "title": "Pick a layout",
@@ -28,6 +30,7 @@
   "editor": {
     "back": "Back to my collages",
     "addPhoto": "Add a photo",
+    "emptyPlace": "Empty place {number}",
     "layout": "Layout",
     "shape": "Shape",
     "opening": "Opening photo {current} of {total}",
@@ -141,6 +144,7 @@
     "notSaved": "This collage could not be saved. Keep it open, the next change tries again.",
     "notLoaded": "Your collages could not be loaded. Please close the app and open it again.",
     "notCopied": "The collage could not be copied.",
+    "notDiscarded": "The changes could not be discarded.",
     "notDeleted": "The collage could not be deleted.",
     "notShared": "Sharing did not work. Press and hold the picture to save it.",
     "noCutOut": "There is no cut-out to paste. In Photos, hold your finger on a person or an animal and choose Copy.",

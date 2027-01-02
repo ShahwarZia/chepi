@@ -22,6 +22,10 @@
       </section>
     </main>
     <footer>
+      <div v-if="library.lastVisit" class="saved" role="status">
+        <p>{{ t('start.saved') }}</p>
+        <button @click="library.discardChanges">{{ t('start.discard') }}</button>
+      </div>
       <button class="pick main" @click="input?.open()">
         <AppIcon name="photo" :size="26" :stroke="1.8" />{{ t('start.pickPhotos') }}
       </button>
@@ -43,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import CollageCard from './CollageCard.vue'
 import { useEditorStore } from './editor/editor'
@@ -84,6 +88,8 @@ onMounted(async () => {
   await library.load()
   library.cleanUp()
 })
+// The pictures that are then no longer needed go with the next start of this screen.
+onUnmounted(library.stopOffer)
 </script>
 
 <style scoped>
@@ -146,6 +152,23 @@ footer {
   /* The design keeps 40 px below the buttons, 6 more than the home indicator needs. */
   padding: 24px 16px calc(max(var(--safe-bottom), 10px) + 6px);
   background: var(--grey-4);
+}
+
+/* In a row of its own, so that it covers nothing */
+.saved {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -12px 0 2px;
+}
+
+.saved button {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-small);
+  background: var(--grey-2);
+  font-weight: var(--semibold);
 }
 
 .pick {

@@ -147,3 +147,58 @@ test('tapping brings to the front, and photos can still be changed', async () =>
   expect(page.problems).toEqual([])
   await context.close()
 })
+
+test('empty Polaroids are sorted in Frames without the photo menu, and filled in Pictures', async () => {
+  const phone = await newPhone(browser, { scale: 2 })
+  const { context, page, cdp } = phone
+  const button = (name) => page.getByRole('button', { name, exact: true })
+  let menus = 0
+  page.on('filechooser', () => menus++)
+  await page.goto(REAL)
+  await button('Pick a layout').tap()
+  await button('3 photos').tap()
+  await page.getByRole('button', { name: /^Layout/ }).last().tap()
+  const plus = page.locator('.stage .slot svg')
+  expect(await plus.count()).toBe(3)
+
+  await button('Frames').tap()
+  expect(await plus.count()).toBe(0)
+  const place = button('Empty place 1')
+  const [x, y] = await middleOf(place)
+  // On top of the second one, so that there is an order to see
+  const [x2, y2] = await middleOf(button('Empty place 2'))
+  await touch(page, cdp, [[[x, y], [(x + x2) / 2, (y + y2) / 2]]], { hold: 200 })
+  const order = () => page.locator('.stage .slot').evaluateAll((all) => all.map((one) => Number(one.style.zIndex)))
+  expect((await order())[0]).toBe(2)
+  await page.touchscreen.tap(x2 + (x2 - x) / 3, y2 + (y2 - y) / 3)
+  expect((await order())[1]).toBe(2)
+  expect(await button('Empty place 2').getAttribute('aria-pressed')).toBe('true')
+  await page.locator('.handle').waitFor()
+  await page.waitForTimeout(300)
+  expect(menus).toBe(0)
+
+  await button('Pictures').tap()
+  expect(await plus.count()).toBe(3)
+  await pick(page, button('Add a photo').nth(2), photos.slice(0, 3))
+  await expect.poll(() => page.locator('.stage image').count()).toBe(3)
+
+  // A waiting photo goes into an empty Polaroid in Frames too.
+  await button('Frames').tap()
+  await page.getByRole('button', { name: /^2 photos, layout/ }).last().tap()
+  await button('Pictures').tap()
+  await button('Photo 1').tap()
+  await button('Remove').tap()
+  await button('Frames').tap()
+  await button('Waiting photo 1').tap()
+  await button('Add a photo').tap()
+  await expect.poll(() => page.locator('.stage image').count()).toBe(2)
+  expect(menus).toBe(1)
+
+  // Grids stay as they are: the plus and the tap work in Frames.
+  await page.getByRole('button', { name: /^4 photos, layout 1/ }).tap()
+  expect(await plus.count()).toBe(2)
+  await pick(page, button('Add a photo').first(), photos.slice(3, 4))
+  await expect.poll(() => page.locator('.stage image').count()).toBe(3)
+  expect(page.problems).toEqual([])
+  await context.close()
+})

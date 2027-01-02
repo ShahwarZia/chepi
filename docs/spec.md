@@ -34,7 +34,7 @@
 | Folder in `src` | Job |
 |---|---|
 | `model` | Collage data and all rules for changing it. No Vue, no browser, fully tested |
-| `layouts` | Grids and Polaroid layouts as data |
+| `layouts` | All layouts as data |
 | `photos` | Opens photos and makes smaller copies |
 | `render` | Draws the collage data as the saved picture, on a canvas |
 | `storage` | Saves and loads collages |
@@ -45,9 +45,11 @@
 
 A grid is a tree: rows that contain columns, or columns that contain rows, each with a size. Gaps and overlaps are then impossible by design.
 
+Centre, Slanted and Wheel are kinds of arrangement of their own, next to grids and Polaroids. All their positions are fractions of the canvas.
+
 ## 2. Look
 
-`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour. `docs/pattern-fit.png` shows the hearts between the photos, `docs/copy-and-edit.png` the buttons of stickers and texts. Delete has a trash can now instead of the X.
+`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour. `docs/pattern-fit.png` shows the hearts between the photos, `docs/copy-and-edit.png` the buttons of stickers and texts, `docs/new-layouts.png` the layouts Centre, Slanted and Wheel. The buttons below the collages in that last picture are not part of the app. Delete has a trash can now instead of the X.
 
 - One warm grey in five shades separates the areas: `#f1f0ee`, `#e5e4e0`, `#d8d5d0`, `#c7c4bc`, `#b5b0a6`. No borders and no shadows between areas.
 - Text and main buttons: `#1f1d19`. Text on main buttons: `#ffffff`.
@@ -83,6 +85,8 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 | 8 | Rows 2+3+3; columns 3+2+3 |
 | 9 | Rows 3+3+3; rows 2+3+4 |
 
+**Centre, Slanted and Wheel:** see 3.14. They stand after the grids and before the Polaroids, in the layout row and on "Pick a layout".
+
 **Polaroid layouts (9):** one for each number from 1 to 9, slightly tilted. Phase 6.
 
 ### 3.2 Photos
@@ -99,7 +103,7 @@ A toggle below the collage: **Pictures, Frames, Stickers, Text**.
 
 - **Tap:** works in every mode. A tap on a sticker selects it and opens Stickers. A tap on a text selects it and opens Text, without the keyboard. Photos and Polaroids never switch the mode.
 - **Dragging and two fingers:** only move the items of the open mode. In Pictures, a drag that starts on a sticker moves the photo behind it.
-- The handles of the lines in Frames come first.
+- The handles in Frames come first, those of the lines and the round ones of Centre, Slanted and Wheel.
 - While the user picks a photo to swap with, or a waiting photo is selected, a tap goes to the photo and not to the sticker.
 - The group that was last open in Stickers or Text stays open until the collage is closed.
 
@@ -134,7 +138,7 @@ A toggle below the collage: **Pictures, Frames, Stickers, Text**.
 - At 1x it only moves along its longer side. When zoomed in, it moves in every direction.
 - When a slot changes size, the chosen centre point stays in the middle whenever possible.
 - **Swap:** tap Swap, then the other photo. Meanwhile a line below the buttons says "Tap the photo to swap with." Tapping Swap again cancels.
-- **Remove:** the slot stays and shows a plus. Tapping it adds photos.
+- **Remove:** the slot stays and shows a plus. Tapping it adds photos. Grids, Centre, Slanted and Wheel show the plus in Frames too, and a tap works there as well. Polaroids only show it in Pictures, see 3.6.
 - **Several photos:** tapping an empty place lets the user choose several photos. The first goes into that place, the others into the other empty places in reading order, the rest into the tray. One trip to the library is one undo step. Replace and own stickers still take one picture.
 - **At most 9 photos per collage**, including the tray. If more are chosen, the first ones are used and a message says so.
 
@@ -153,7 +157,8 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
 ### 3.6 Frames mode, Polaroids
 
 - One finger moves. Two fingers or the corner handle resize and rotate.
-- Tapping selects a Polaroid and brings it to the front. Two fingers then work anywhere on the canvas. It grows and turns around its own centre.
+- Tapping selects a Polaroid and brings it to the front, also an empty one. It never opens the photo menu, and empty Polaroids show no plus in Frames. Only while a waiting photo is selected, a tap puts it into the Polaroid, as in every mode.
+- Two fingers work anywhere on the canvas for the selected Polaroid. It grows and turns around its own centre.
 - It clicks to straight within 4 degrees.
 - It may hang over the edge, and that part is cut off when saving. Its centre stays on the canvas.
 
@@ -194,7 +199,7 @@ For the whole collage, in Frames mode:
 
 **Pattern:** None, Dots, Stripes, Checks, Squared paper, Scales, Confetti, Hearts, Stars, then a tile for an own photo. Tiles are 56 x 56 px with radius 12 px.
 
-- The pattern lies behind everything: lines, edge, empty places and behind Polaroids. Hearts and Stars in grids are different, see below.
+- The pattern lies behind everything: lines, edge, empty places and behind Polaroids. Hearts and Stars in grids are different, see below. Centre, Slanted and Wheel use the even pattern, as Polaroids do.
 - Patterns always use the chosen colour, also in their tiles. Changing the colour keeps the pattern.
 - The second colour is automatic: white -> `#c7c4bc`, cream -> `#a9bda0`, kite red -> `#f2cfd0`, night blue -> `#f6efe2`, all others -> white. For a very light own colour: `#c7c4bc`.
 - **Own photo:** fills the background, centred and cropped, never stretched. No moving or zooming. Stored like the other photos, but it does not count as one of the 9. Tapping the tile again chooses another photo. "None" removes it. Tapping a colour replaces the photo with that colour.
@@ -215,12 +220,18 @@ For the whole collage, in Frames mode:
 | Squared paper | Tile 14, lines 1.2 wide |
 | Scales | Tile 22, half circles with radius 11, every second row shifted by half a tile, lines 2 wide. The point between two scales lies exactly in the middle of the canvas |
 | Confetti | Tile 32, two small circles and two small tilted bars |
-| Hearts and Stars | Only behind Polaroids and in the menu: tile 24, one shape about 10 wide in the middle |
+| Hearts and Stars | Everywhere except in grids: tile 24, one shape about 10 wide in the middle |
 
 ### 3.9 Undo
 
 - Undo and redo for every change to the collage. One drag is one step. Up to 50 steps.
-- The history lasts until the collage is closed.
+- **The steps are saved with the collage,** at the same moment as the collage itself. After reopening it, also after closing the app, undo and redo continue where they were.
+- They are stored apart from the collages and loaded only when a collage is opened, so that the start screen does not become slower.
+- Only the 5 collages changed last keep their steps. For all others the steps are deleted.
+- Pictures that only an undo or redo step still needs stay stored. They are deleted when no step, collage or sticker list needs them any more.
+- If the phone has no space left, the steps of the other collages are deleted first, and the app tries again. Only then the message from 3.11 appears.
+- Deleting a collage deletes its steps. A copy starts without steps.
+- If the steps cannot be read, the collage still opens, just without them.
 
 ### 3.10 Sharing
 
@@ -239,6 +250,7 @@ For the whole collage, in Frames mode:
 - Tapping opens it. A small menu on each collage offers **Copy** and **Delete**.
 - Delete asks first: "Delete this collage?" with **Delete** and **Keep**.
 - If the phone has no space left, a clear message appears and the collage stays open.
+- **Discard changes:** if everything is saved, there is no question when leaving. After pressing back, My collages shows a small message for 8 seconds: "Changes saved." with the button **Discard changes**. It blocks nothing. It only appears if the collage existed before this visit and was changed in it. The button brings back the collage as it was when it was opened. This counts as one undo step, so undo can bring the changes back.
 - Ask iOS for protected storage with `navigator.storage.persist()`, but do not rely on it.
 
 ### 3.12 Updates
@@ -259,6 +271,55 @@ A new version loads in the background and is used the next time the app starts. 
   - **Style:** left, centre, right, and **Label**, which puts a rounded area behind the text. The label is white behind dark text and black (`#1f1d19`) behind light text.
 - **Start values:** Hanken Grotesk, black, centred, label on.
 - Letters that a font does not have, such as Urdu, use the phone's own font. The writing direction is found automatically.
+
+### 3.14 Centre, Slanted and Wheel
+
+`docs/new-layouts.png` shows them. For all three:
+
+- All positions are fractions of the canvas, so they work in all five shapes.
+- The previews show the user's own photos, as with the other layouts.
+- Every place has its real outline. Photos are cropped to it, a tap only counts inside it, and the selection follows it. Where places lie on top of each other, the upper one gets the tap.
+- The photo always fills the box around its place. Moving, zooming, Replace, Swap, Remove, the tray and choosing several photos work as in grids.
+- Empty places show the plus in Pictures and in Frames.
+- The handles are only visible in Frames: round, 26 px, `#1f1d19` with a white ring of 2.5 px, touch area 44 px. They come before stickers. One drag is one undo step and must not stutter.
+- Between and Outside work as in grids. Corners rounds the corners of places with straight sides. Circle and heart do not change.
+- Colours, patterns and the background photo work as in grids, but Hearts and Stars use the even pattern.
+- Screen and saved picture use the same outlines.
+
+**Centre, for 2, 3, 5, 7 and 9 photos**
+
+- One photo lies in a shape in the middle of the canvas, on top of a grid with the others.
+- Three layouts for each number: Diamond, Circle, Heart.
+- Rows of the grid below, all equal and without line handles:
+
+| Photos | Rows |
+|---|---|
+| 2 | 1 |
+| 3 | 1, 1 |
+| 5 | 2, 2 |
+| 7 | 2, 2, 2 |
+| 9 | 3, 2, 3 |
+
+- The first photo goes into the shape, the others into the grid in reading order.
+- The gap around the shape is as wide as Between.
+- One handle at the right side of the shape changes its size. The shape stays in the middle.
+- **Diamond:** keeps the proportions of the canvas. From 30 percent up to the point where its tips touch the outer border, so that 5 photos give one diamond and four triangles. Starts at 62 percent.
+- **Circle and heart:** from 26 to 93 percent of the short side, but never over the outer border. They start at 53 percent.
+- **Outline of the heart,** where 46 units are half of its width: `M0 44C-22 26 -46 8 -46 -16A24 24 0 0 1 0 -26A24 24 0 0 1 46 -16C46 8 22 26 0 44z`
+
+**Slanted, for 2 to 9 photos**
+
+- Stripes with tilted lines between them. 2 to 5 photos: one row. 6: 3 and 3. 7: 4 and 3. 8: 4 and 4. 9: 3, 3 and 3. The rows have equal heights.
+- Every line has a handle near its upper and its lower end. Each end moves on its own, to the left and right.
+- Lines start evenly spread, with the upper end 9 percent of the canvas width to the right and the lower end 9 percent to the left. Every second row leans the other way.
+- Neighbouring ends stay at least 10 percent of the canvas width apart, also from the sides. Lines never cross.
+
+**Wheel, for 3 to 7 photos**
+
+- Slices that meet in one point. One handle on this point moves it.
+- The point starts at 50 percent of the width and 46 percent of the height, and stays between 28 and 72 percent in both directions.
+- The outer ends of the lines stay fixed at the edge of the canvas, at equal angles seen from its middle. With 3, 5 and 7 photos one line points straight up, with 4 and 6 photos no line does.
+- The slices follow clockwise. The first one starts at the first line to the right of the top, or at the line that points straight up.
 
 ## 4. Publishing
 
@@ -350,6 +411,18 @@ Phases 1 to 8 are version 1 and finished. Their texts describe what was built th
   - The pencil and copy buttons work for small, turned and overlapping items and at every edge of the canvas.
   - Hearts and Stars look the same on screen and in the saved picture (automatic comparison), in every shape, with thin and wide borders and with dragged lines.
   - Everything can be undone, and old collages still open.
+
+### Phase 14: undo survives, empty Polaroids
+
+- **Problem:** after pressing back, the undo steps are gone, so a mistake is permanent. And a tap on an empty Polaroid in Frames opens the photo menu, so nobody can arrange the canvas first.
+- **Build:** 3.9, "Discard changes" from 3.11, and the taps on Polaroids from 3.6.
+- **Done when:** undo works after going back and after closing the app, also for a removed photo. "Discard changes" can itself be undone. No picture is lost or stays behind without use. Empty Polaroids can be sorted in Frames without the photo menu.
+
+### Phase 15: three new layouts
+
+- **Problem:** there are only grids and Polaroids. Users want more playful layouts that they can adjust themselves.
+- **Build:** everything in 3.14.
+- **Done when:** all three look like `docs/new-layouts.png` at 390 x 844 and work in all five shapes, with thin and wide borders and round corners. Screen and saved picture match (automatic comparison). Photos survive changing between all kinds of layouts. Everything can be undone, and dragging is smooth with 9 photos.
 
 In every phase, old saved collages must open unchanged. This is tested.
 

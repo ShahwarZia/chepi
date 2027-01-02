@@ -264,7 +264,7 @@ test('the last 20 imported stickers are kept, older ones leave no pictures behin
   await context.close()
 })
 
-test.each([1, 2, 3])('storage of version %s is brought up to date, and older cut-outs are in Custom', async (version) => {
+test.each([1, 2, 3, 4])('storage of version %s is brought up to date, and older cut-outs are in Custom', async (version) => {
   const { context, page, button } = await openStickers()
   await button('Custom').tap()
   await pick(page, button('Photos'), [await picture(page, 'image/png')])
@@ -285,8 +285,8 @@ test.each([1, 2, 3])('storage of version %s is brought up to date, and older cut
     request.onupgradeneeded = () => {
       const collageStore = request.result.createObjectStore('collages', { keyPath: 'id' })
       const pictureStore = request.result.createObjectStore('pictures')
-      // These versions saved a copy of every photo inside the collage.
-      const copy = { full: pictures[0], screen: pictures[0], small: pictures[0] }
+      // Versions 1 to 3 saved a copy of every photo inside the collage.
+      const copy = version < 4 && { full: pictures[0], screen: pictures[0], small: pictures[0] }
       for (const { collage, ...rest } of collages) {
         collageStore.put({ ...rest, collage: { ...collage, slots: collage.slots.map((photo) => ({ ...photo, ...copy })) } })
       }
@@ -294,7 +294,7 @@ test.each([1, 2, 3])('storage of version %s is brought up to date, and older cut
       if (version < 2) return
       const importedStore = request.result.createObjectStore('imported', { keyPath: 'id' })
       for (const sticker of imported) importedStore.put(sticker)
-      if (version === 3) request.result.createObjectStore('recent', { keyPath: 'key' })
+      if (version >= 3) request.result.createObjectStore('recent', { keyPath: 'key' })
     }
     ;(await done(request)).close()
   }, version)
