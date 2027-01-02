@@ -37,7 +37,7 @@ test('9 photos with 24 megapixels appear one after another and the app stays smo
   })
   await pick(page, page.getByRole('button', { name: 'Pick photos' }), files)
   const layouts = page.getByRole('button', { name: /^Layout/ })
-  expect(await layouts.count()).toBe(3)
+  expect(await layouts.count()).toBe(7)
   await page.evaluate(() => (window.longest = 0))
   await layouts.first().tap()
 
@@ -152,7 +152,7 @@ test('start with a layout, change layout and shape, extra photos wait in the tra
   const photos = await samplePhotos(browser, 3)
   await page.getByRole('button', { name: 'Pick a layout' }).tap()
   await page.getByRole('button', { name: '3 photos' }).tap()
-  expect(await page.getByRole('button', { name: /^Layout/ }).count()).toBe(5)
+  expect(await page.getByRole('button', { name: /^Layout/ }).count()).toBe(10)
   await page.getByRole('button', { name: 'Layout 2' }).tap()
   for (const photo of photos) {
     await pick(page, page.getByRole('button', { name: 'Add a photo' }).first(), [photo])

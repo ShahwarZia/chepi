@@ -20,6 +20,19 @@
         </g>
         <rect v-else v-bind="rect" :rx="radius" class="empty" />
       </template>
+      <template v-for="{ slot, rect, photo, viewBox, path } in outlined" :key="slot">
+        <template v-if="photo && url(photo.id)">
+          <clipPath :id="`${id}-${slot}`">
+            <path :d="path" clip-rule="evenodd" />
+          </clipPath>
+          <g :clip-path="`url(#${id}-${slot})`">
+            <svg v-bind="rect" :viewBox preserveAspectRatio="none">
+              <image :href="url(photo.id)" :width="photo.width" :height="photo.height" preserveAspectRatio="none" />
+            </svg>
+          </g>
+        </template>
+        <path v-else :d="path" fill-rule="evenodd" class="empty" />
+      </template>
       <template v-for="{ id: stickerId, href, text, place } in stickers" :key="stickerId">
         <TextView v-if="text" class="text" :content="text" :frame="place.frame" :transform="turned(place)" />
         <image v-else v-bind="place.frame" :href :transform="turned(place)" preserveAspectRatio="none" />
@@ -40,7 +53,8 @@
 import { computed, useId } from 'vue'
 import { canvasSize, type Rect } from '../model/canvas'
 import { backgroundPaths } from '../model/borderShapes'
-import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
+import { type Collage, collagePlaces, cornerRadius, drawOrder, isGrid, stickerPlaces } from '../model/collage'
+import { pathOf } from '../model/outline'
 import { patternArea } from '../model/patterns'
 import { visibleRect } from '../model/placement'
 import { centerOf, type Place } from '../model/polaroids'
@@ -61,8 +75,8 @@ const size = computed(() => canvasSize(collage.shape))
 const shape = computed(() => collage.shape)
 const style = computed(() => collage.style)
 const isFree = computed(() => collage.arrangement.direction === 'free')
-// Hearts and stars follow the lines of a grid, but nothing follows the Polaroids.
-const grid = computed(() => (collage.arrangement.direction === 'free' ? null : collage.arrangement))
+// Hearts and stars follow the lines of a grid, but nothing follows the other layouts.
+const grid = computed(() => (isGrid(collage.arrangement) ? collage.arrangement : null))
 const area = computed(() => patternArea(shape.value))
 const paths = computed(() => backgroundPaths(grid.value, style.value, area.value))
 const hasBackground = computed(() => collage.style.pattern !== null || collage.style.photo !== null)
@@ -74,7 +88,7 @@ const hasBackground = computed(() => collage.style.pattern !== null || collage.s
 function overlap(rect: Rect): Rect {
   const { width, height } = size.value
   const { gap, edge } = collage.style
-  if (gap > 0 || isFree.value) return rect
+  if (gap > 0 || !grid.value) return rect
   const shortSide = Math.min(width, height)
   const extra = shortSide * 0.004
   const isLast = (end: number, side: number) => end > side - edge * shortSide - 1
@@ -104,7 +118,10 @@ const slots = computed(() => {
   })
 })
 const polaroids = computed(() => (isFree.value ? slots.value : []))
-const tiles = computed(() => (isFree.value ? [] : slots.value))
+const tiles = computed(() => (grid.value ? slots.value : []))
+const outlined = computed(() =>
+  slots.value.flatMap((slot) => (slot.place.outline ? [{ ...slot, path: pathOf(slot.place.outline) }] : [])),
+)
 
 const stickers = computed(() => {
   const places = stickerPlaces(collage)

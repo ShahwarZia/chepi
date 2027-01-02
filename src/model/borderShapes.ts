@@ -91,7 +91,7 @@ export function borderShapes(grid: Grid, spacing: GridSpacing, canvas: Size): Bo
 
 /**
  * What has to be drawn on the colour of a collage, for the screen and the saved picture. `grid` is null
- * for Polaroids. `area` is in the units of the patterns.
+ * for all other layouts. `area` is in the units of the patterns.
  */
 export function backgroundPaths(
   grid: Grid | null,

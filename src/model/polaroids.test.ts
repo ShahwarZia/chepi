@@ -7,6 +7,7 @@ import {
   completeCollage,
   createCollage,
   drawOrder,
+  isGrid,
   movePhotoInSlot,
   movePolaroid,
   slotAt,
@@ -138,7 +139,7 @@ describe('in a collage', () => {
 
   test('a collage from before the Polaroids opens with its grid', () => {
     const { arrangement, ...rest } = createCollage('single', { direction: 'rows', bands: [{ size: 1, cells: [1] }] })
-    if (arrangement.direction === 'free') throw new Error('Not a grid')
+    if (!isGrid(arrangement)) throw new Error('Not a grid')
     expect(completeCollage({ ...rest, grid: arrangement })).toEqual({ ...rest, arrangement })
   })
 })

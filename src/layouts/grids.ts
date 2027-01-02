@@ -1,5 +1,6 @@
 import type { Arrangement } from '../model/collage'
 import type { Band, Grid } from '../model/grid'
+import { PLAYFUL_LAYOUTS } from './playful'
 import { POLAROID_LAYOUTS } from './polaroids'
 
 export type Layout = { id: string; photos: number; arrangement: Arrangement }
@@ -52,5 +53,5 @@ export const GRIDS: readonly GridLayout[] = [
 ]
 
 export function layoutsFor(photos: number): Layout[] {
-  return [...GRIDS, ...POLAROID_LAYOUTS].filter((layout) => layout.photos === photos)
+  return [...GRIDS, ...PLAYFUL_LAYOUTS, ...POLAROID_LAYOUTS].filter((layout) => layout.photos === photos)
 }

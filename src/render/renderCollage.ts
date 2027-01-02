@@ -1,6 +1,7 @@
 import { canvasSize, type Rect } from '../model/canvas'
 import { backgroundPaths } from '../model/borderShapes'
-import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
+import { type Collage, collagePlaces, cornerRadius, drawOrder, isGrid, stickerPlaces } from '../model/collage'
+import { pathOf } from '../model/outline'
 import { patternArea, secondColor } from '../model/patterns'
 import { placeInMiddle, visibleRect } from '../model/placement'
 import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
@@ -75,7 +76,7 @@ async function drawBackground(context: OffscreenCanvasRenderingContext2D, { shap
     context.save()
     context.scale(width / area.width, height / area.height)
     context.fillStyle = context.strokeStyle = secondColor(style.color)
-    for (const { d, opacity, lineWidth } of backgroundPaths(arrangement.direction === 'free' ? null : arrangement, style, area)) {
+    for (const { d, opacity, lineWidth } of backgroundPaths(isGrid(arrangement) ? arrangement : null, style, area)) {
       context.globalAlpha = opacity
       context.lineWidth = lineWidth ?? 1
       if (lineWidth === null) context.fill(new Path2D(d))
@@ -108,16 +109,18 @@ export async function renderCollage(collage: Collage, sources: Sources): Promise
     const bitmap = await createImageBitmap(toBlob(jpeg))
     const visible = visibleRect(photo, rect)
     // Whole pixels, so that the edges between photo and line are sharp.
-    const left = Math.round(rect.x)
-    const top = Math.round(rect.y)
-    const right = Math.round(rect.x + rect.width)
-    const bottom = Math.round(rect.y + rect.height)
+    const whole = place.outline ? (value: number) => value : Math.round
+    const left = whole(rect.x)
+    const top = whole(rect.y)
+    const right = whole(rect.x + rect.width)
+    const bottom = whole(rect.y + rect.height)
     const radius = cornerRadius(collage, rect)
     context.save()
     if (collage.arrangement.direction === 'free') {
       turnCanvas(context, place)
       drawPaper(context, place)
     }
+    if (place.outline) context.clip(new Path2D(pathOf(place.outline)), 'evenodd')
     if (radius > 0) {
       context.beginPath()
       context.roundRect(left, top, right - left, bottom - top, radius)

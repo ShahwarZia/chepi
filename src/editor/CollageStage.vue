@@ -3,7 +3,7 @@
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
       <template v-if="!movesStickers || editor.selectedWaiting !== null">
-        <template v-for="({ photo, frameStyle, photoStyle }, slot) in places" :key="slot">
+        <template v-for="({ photo, frameStyle, photoStyle, outline }, slot) in places" :key="slot">
           <div v-if="!photo && editor.loadingSlots.has(slot) && !sortsPolaroids" class="slot" :style="frameStyle">
             <span class="photo loading" :style="photoStyle" />
           </div>
@@ -15,9 +15,13 @@
             :aria-pressed="photo || sortsPolaroids ? slot === editor.selectedSlot || slot === editor.selectedFrame : undefined"
             @click.stop="tap(slot)"
           >
-            <span class="photo" :class="{ selected: slot === editor.selectedSlot, loading: !photo && editor.loadingSlots.has(slot) }" :style="photoStyle">
-              <AppIcon v-if="!photo && !canMovePolaroids" name="plus" :size="28" />
+            <span class="photo" :class="{ selected: !outline && slot === editor.selectedSlot, loading: !photo && editor.loadingSlots.has(slot) }" :style="photoStyle">
+              <AppIcon v-if="!photo && !canMovePolaroids" name="plus" :size="28" :style="outline?.sign" />
             </span>
+            <svg v-if="outline && slot === editor.selectedSlot" class="selection" :viewBox="outline.viewBox" preserveAspectRatio="none" aria-hidden="true">
+              <path :d="outline.path" />
+              <path :d="outline.path" />
+            </svg>
           </button>
         </template>
       </template>
@@ -32,7 +36,8 @@
           @click.stop="editor.tapSticker(id)"
         />
       </template>
-      <GridLines v-if="canMoveLines" :collage />
+      <GridLines v-if="canMoveHandles" :collage />
+      <RoundHandles v-if="canMoveHandles" :collage :unit />
       <SelectionFrame
         v-if="selectedPolaroid"
         v-bind="selectedPolaroid"
@@ -63,6 +68,8 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { canvasSize, type Rect } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, slotAt, stickerAt, stickerPlaces } from '../model/collage'
+import type { Point } from '../model/placement'
+import { type Outline, pathOf, signPoint } from '../model/outline'
 import type { Place } from '../model/polaroids'
 import type { Sticker } from '../model/stickers'
 import PhotoInput from '../photos/PhotoInput.vue'
@@ -71,10 +78,11 @@ import CanvasFrame from '../ui/CanvasFrame.vue'
 import CollageView from '../ui/CollageView.vue'
 import { useEditorStore } from './editor'
 import GridLines from './GridLines.vue'
+import RoundHandles from './RoundHandles.vue'
 import { toCanvas, unitsPerPixel } from './screenPosition'
 import SelectionFrame from './SelectionFrame.vue'
 import { useFingers } from './useFingers'
-import { useLineDrag } from './useLineDrag'
+import { useFrameDrag } from './useFrameDrag'
 
 const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()
@@ -95,15 +103,40 @@ function onCanvas({ frame, angle }: Place) {
   return { ...inside(frame, canvas), transform: `rotate(${angle}deg)` }
 }
 
+/** So much room the plus of an empty place needs around it, in pixels. */
+const SIGN_ROOM = 15
+
+/** What a place needs that is no rectangle: a cut-off button, a line around it, and a plus that is inside it. */
+function outlineParts(outline: Outline, box: Rect, isEmpty: boolean) {
+  const percent = ({ x, y }: Point) =>
+    `${(((x - box.x) / box.width) * 100).toFixed(3)}% ${(((y - box.y) / box.height) * 100).toFixed(3)}%`
+  // One single line through all parts. It goes back to the first one the same way, so that this does not show.
+  const points = outline.flatMap((line) => [...line, line[0]!, outline[0]![0]!])
+  const sign = isEmpty ? signPoint(outline, SIGN_ROOM * unit.value) : null
+  return {
+    clipPath: `polygon(evenodd, ${points.length > 0 ? points.map(percent).join(', ') : '0 0, 0 0, 0 0'})`,
+    path: pathOf(outline),
+    viewBox: `${box.x} ${box.y} ${box.width} ${box.height}`,
+    sign: sign && {
+      position: 'absolute' as const,
+      left: `${((sign.x - box.x) / box.width) * 100}%`,
+      top: `${((sign.y - box.y) / box.height) * 100}%`,
+      transform: 'translate(-50%, -50%)',
+    },
+  }
+}
+
 const places = computed(() => {
   const order = drawOrder(collage)
   return collagePlaces(collage).map((place, slot) => {
     const { frame, photo } = place
     const radius = cornerRadius(collage, photo)
+    const outline = place.outline ? outlineParts(place.outline, frame, !collage.slots[slot]) : null
     return {
       photo: collage.slots[slot] ?? null,
       // Not the order of the elements: moving an element would end the gesture that started on it.
-      frameStyle: { ...onCanvas(place), zIndex: order.indexOf(slot) },
+      frameStyle: { ...onCanvas(place), zIndex: order.indexOf(slot), clipPath: outline?.clipPath },
+      outline,
       photoStyle: {
         ...inside(photo, frame),
         borderRadius: `${(radius / photo.width) * 100}% / ${(radius / photo.height) * 100}%`,
@@ -113,7 +146,7 @@ const places = computed(() => {
 })
 
 const isFree = computed(() => collage.arrangement.direction === 'free')
-const canMoveLines = computed(() => editor.mode === 'frames' && !isFree.value)
+const canMoveHandles = computed(() => editor.mode === 'frames' && !isFree.value)
 const canMovePolaroids = computed(() => editor.mode === 'frames' && isFree.value)
 
 /** A tap selects a Polaroid, also an empty one, unless a waiting photo needs a place. */
@@ -212,10 +245,10 @@ const stickerGestures = useFingers<string>({
   begin: editor.beginSticker,
   move: editor.moveSticker,
 })
-const lineDrag = useLineDrag({ ...area, enabled: () => canMoveLines.value })
+const frameDrag = useFrameDrag({ ...area, enabled: () => canMoveHandles.value })
 
 const gestures = computed(() => {
-  const frames = isFree.value ? polaroidGestures : lineDrag
+  const frames = isFree.value ? polaroidGestures : frameDrag
   const all = { pictures: photoGestures, frames, stickers: stickerGestures, text: stickerGestures }
   const { clickCapture, ...on } = all[editor.mode]
   return { clickCapture, on }
@@ -264,6 +297,27 @@ function tap(slot: number) {
   border: 4px solid var(--ink);
   /* Keeps the black line visible on a dark photo */
   box-shadow: inset 0 0 0 1px var(--on-ink);
+}
+
+.selection {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The button cuts off the outer half of both lines. So 4 px are black and 1 px is white. */
+.selection path {
+  fill: none;
+  stroke: var(--on-ink);
+  stroke-width: 10px;
+  vector-effect: non-scaling-stroke;
+}
+
+.selection path + path {
+  stroke: var(--ink);
+  stroke-width: 8px;
 }
 
 .space {

@@ -14,7 +14,7 @@ afterAll(() => browser.close())
 
 /** Polaroids show the most of what lies behind them. */
 async function openPatterns() {
-  const phone = await openCollage(browser, photos.slice(0, 4), { layout: 'Layout 4' })
+  const phone = await openCollage(browser, photos.slice(0, 4), { layout: 'Layout 6' })
   await phone.button('Frames').tap()
   return phone
 }
