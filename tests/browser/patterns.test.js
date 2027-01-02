@@ -75,7 +75,20 @@ test('colour, pattern and photo replace each other, and are still there later', 
   expect(await again.locator('.stage .background').count()).toBe(0)
   await expect.poll(async () => (await stored(again)).style.photo).toBe(null)
 
-  // On the start screen, the photo that nobody uses any more is deleted.
+  // Undo can still bring the photo back, so it stays stored.
+  await buttonAgain('Back to my collages').tap()
+  await buttonAgain('Pick photos').waitFor()
+  await again.waitForTimeout(500)
+  expect((await stored(again)).pictures).toBe(5)
+  await again.locator('.open').first().tap()
+  await buttonAgain('Undo').tap()
+  await again.locator('.stage .background image').waitFor({ state: 'attached' })
+
+  // A new change before the photo was chosen takes it out of the steps. Then the start screen deletes it.
+  await buttonAgain('Undo').tap()
+  await buttonAgain('Frames').tap()
+  await buttonAgain('Colour').tap()
+  await buttonAgain('Sage').tap()
   await buttonAgain('Back to my collages').tap()
   await expect.poll(async () => (await stored(again)).pictures).toBe(4)
   expect(again.problems).toEqual([])
