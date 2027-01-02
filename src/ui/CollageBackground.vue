@@ -17,19 +17,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Size } from '../model/canvas'
-import { type Pattern, patternPaths, secondColor } from '../model/patterns'
+import { type PatternPath, secondColor } from '../model/patterns'
 
 /** A colour with a pattern, or a photo that fills the whole area. */
-const { area, color, pattern } = defineProps<{
+const { area, color, paths } = defineProps<{
   /** In the units of the patterns */
   area: Size
   color: string
-  pattern: Pattern | null
+  /** What lies on the colour */
+  paths: PatternPath[]
   /** The address of the photo */
   photo?: string
 }>()
 
-const paths = computed(() => (pattern ? patternPaths(pattern, area) : []))
 const second = computed(() => secondColor(color))
 </script>
 

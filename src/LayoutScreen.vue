@@ -14,7 +14,13 @@
         :aria-label="t('layouts.option', { number: index + 1 })"
         @click="editor.chooseFirstLayout(layout)"
       >
-        <LayoutPreview :arrangement="layout.arrangement" :shape="DEFAULT_SHAPE" />
+        <CollageView
+          v-if="photos"
+          class="photos"
+          :collage="setLayout(photos, layout.id, layout.arrangement)"
+          :url="editor.smallPhotoUrl"
+        />
+        <LayoutPreview v-else :arrangement="layout.arrangement" :shape="DEFAULT_SHAPE" />
       </button>
     </section>
     <p v-if="editor.progress" class="progress" role="status">{{ t('editor.opening', editor.progress) }}</p>
@@ -29,12 +35,16 @@ import { layoutsFor } from './layouts/grids'
 import LayoutPreview from './layouts/LayoutPreview.vue'
 import PhotoCountRow from './layouts/PhotoCountRow.vue'
 import { DEFAULT_SHAPE } from './model/canvas'
+import { setLayout } from './model/collage'
+import CollageView from './ui/CollageView.vue'
 import ScreenHeader from './ui/ScreenHeader.vue'
 
 const { t } = useI18n()
 const editor = useEditorStore()
 
 const count = ref(editor.chosenPhotos ?? 2)
+/** The collage with the chosen photos, as far as they are open. Each preview shows it in another layout. */
+const photos = computed(() => (editor.chosenPhotos === null ? null : editor.collage))
 const layouts = computed(() => layoutsFor(count.value))
 </script>
 
@@ -71,6 +81,11 @@ h1 {
   gap: 16px;
   padding: 20px 16px;
   background: var(--grey-2);
+}
+
+/* The same grey as in the previews without photos */
+.photos {
+  --empty: var(--grey-5);
 }
 
 .progress {

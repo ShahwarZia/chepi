@@ -46,6 +46,8 @@ const guide = computed(() => editor.guide && { upright: editor.guide.upright, st
   align-items: center;
   justify-content: center;
   height: 0;
+  /* Above the stickers, which are only numbered from 100 */
+  z-index: 500;
   pointer-events: none;
 }
 
@@ -56,6 +58,8 @@ const guide = computed(() => editor.guide && { upright: editor.guide.upright, st
 .handle::before {
   content: '';
   flex: none;
+  /* A tap on a handle must not reach a sticker below it. */
+  pointer-events: auto;
   width: min(60px, 70%);
   height: 12px;
   border: 2px solid var(--on-ink);

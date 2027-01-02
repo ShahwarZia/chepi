@@ -48,12 +48,12 @@
       </button>
     </template>
   </div>
-  <GroupRow v-model="group" :label="t('editor.stickerGroups')" :groups swipe />
+  <GroupRow v-model="editor.stickerGroup" :label="t('editor.stickerGroups')" :groups swipe />
   <PhotoInput ref="input" @pick="([file]) => file && editor.addOwnSticker(file)" />
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MAX_RECENT, type RecentSticker } from '../model/stickers'
 import PhotoInput from '../photos/PhotoInput.vue'
@@ -69,7 +69,7 @@ const app = useAppStore()
 const editor = useEditorStore()
 const lists = useStickerListsStore()
 const input = useTemplateRef('input')
-const group = ref<StickerGroup | 'custom' | 'recent'>('recent')
+const group = computed(() => editor.stickerGroup)
 const groups = [
   { id: 'recent' as const, name: t('editor.recent') },
   { id: 'custom' as const, name: t('editor.custom') },

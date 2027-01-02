@@ -25,6 +25,28 @@ export async function touch(page, cdp, fingers, { steps = 8, hold = 0 } = {}) {
   await pause(page)
 }
 
+/** Moves one or two fingers by exactly this way. The app only starts to move something after a few pixels. */
+export async function moveBy(page, cdp, starts, [x, y]) {
+  const far = Math.hypot(x, y)
+  if (far < 1) return
+  const send = (type, pixels) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: starts.map((start, id) => ({ id, x: start[0] + (x / far) * pixels, y: start[1] + (y / far) * pixels })),
+    })
+  await send('touchStart', 0)
+  // Slowly at first: two fingers report one after the other, and a large step would look like pinching.
+  for (const pixels of [1, 2, 3, 4, 5, 6, 7, 7 + far / 2, 7 + far]) {
+    await send('touchMove', pixels)
+    await pause(page)
+  }
+  // Without this, Chrome takes it for a swipe, see above.
+  await page.waitForTimeout(120)
+  await send('touchMove', 6.99 + far)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await pause(page)
+}
+
 export async function middleOf(locator) {
   const box = await locator.boundingBox()
   return [box.x + box.width / 2, box.y + box.height / 2]

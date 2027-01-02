@@ -47,7 +47,7 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ## 2. Look
 
-`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour.
+`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour. `docs/pattern-fit.png` shows the hearts between the photos, `docs/copy-and-edit.png` the buttons of stickers and texts. Delete has a trash can now instead of the X.
 
 - One warm grey in five shades separates the areas: `#f1f0ee`, `#e5e4e0`, `#d8d5d0`, `#c7c4bc`, `#b5b0a6`. No borders and no shadows between areas.
 - Text and main buttons: `#1f1d19`. Text on main buttons: `#ffffff`.
@@ -62,8 +62,8 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ### 3.1 Starting a collage
 
-- **Pick photos:** the user chooses photos and then sees only layouts for that number.
-- **Pick a layout:** the user chooses a number and an empty layout, then fills each slot with a tap.
+- **Pick photos:** the user chooses photos and then sees only layouts for that number. The previews show these photos, in the same places and with the same crop as in the finished collage, also in Polaroids. A place stays grey until its photo is ready. Layouts can be tapped at any time. The previews use the small copies of the photos, so that scrolling stays smooth.
+- **Pick a layout:** the user chooses a number and an empty layout, then fills each slot with a tap. These previews stay grey, like the layout row in Frames.
 - **1 to 9 photos.** If more are chosen, the first 9 are used and a message says so.
 - **Canvas shapes:** 1:1, 4:5, 9:16, 2:3, 3:2. Default 4:5.
 - Layout and shape can be changed at any time. The photos move along in order. Extra photos wait in a tray and are not lost.
@@ -93,7 +93,15 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ### 3.3 Modes and menu
 
-A toggle below the collage: **Pictures, Frames, Stickers, Text**. Each mode only moves its own items.
+A toggle below the collage: **Pictures, Frames, Stickers, Text**.
+
+**What a finger does**
+
+- **Tap:** works in every mode. A tap on a sticker selects it and opens Stickers. A tap on a text selects it and opens Text, without the keyboard. Photos and Polaroids never switch the mode.
+- **Dragging and two fingers:** only move the items of the open mode. In Pictures, a drag that starts on a sticker moves the photo behind it.
+- The handles of the lines in Frames come first.
+- While the user picks a photo to swap with, or a waiting photo is selected, a tap goes to the photo and not to the sticker.
+- The group that was last open in Stickers or Text stays open until the collage is closed.
 
 **Rule for every mode:** choices on top, groups in the bottom row. No sub-menus and no Done button. Three looks with three meanings:
 
@@ -159,12 +167,20 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
   - The list belongs to the whole app, not to one collage. Cut-outs from older collages are in it too.
   - A cut-out that was already imported is not stored or listed again. It moves to the front of Custom.
   - Its pictures stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
-- **Recent:** the first group. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here. While Recent is open, tapping a sticker does not move it to the front of the row, so that a second tap hits the same one.
+- **Recent:** the first group. It shows the last 20 used stickers, newest first, each only once, own cut-outs included. In a newly opened collage, Stickers opens in Recent. While the list is empty, a short text says that used stickers appear here. While Recent is open, tapping a sticker does not move it to the front of the row, so that a second tap hits the same one.
 - **Deleting from the lists:** pressing and holding a sticker in Recent or Custom shows a small ✕ on every sticker in the row. The stickers wobble, but the ✕ stands still. Nothing wobbles if the phone is set to reduce motion. An Android phone also vibrates briefly. Safari on the iPhone has no vibration for web apps. Tapping a ✕ deletes that sticker at once. A tap anywhere else ends it, and in the row it adds nothing. The two lists are separate: a sticker that is deleted in one stays in the other. Collages keep their stickers. The stored picture is deleted when neither a list nor a collage uses it any more. Undo does not bring a sticker back to a list.
   - The list belongs to the whole app, not to one collage.
   - Pictures of own stickers in this list stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
 - **Dragging:** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste.
-- Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button.
+- Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button and a copy button.
+- **Copy:** makes a second one with the same size, angle and look, a little to the bottom right of the first one, like several stickers that are added one after another. If that place is taken, the next one is used, and where the canvas ends, a place to the top left. Its centre stays on the canvas. The new one is selected and lies at the front. One copy is one undo step. Texts have the same button, Polaroids do not.
+- **Corners of the buttons,** for stickers and texts: delete top right, turn bottom right, copy top left and, only for texts, the pencil bottom left.
+  - All look the same and have names for screen readers. While something is moved, all of them are hidden. Only the turn handle stays visible while a finger holds it.
+  - No two buttons cover each other, and their touch areas do not overlap.
+  - Delete has a trash can as its icon. An X could also mean "deselect".
+  - The turn handle is always at a visible corner of the sticker: bottom right, otherwise bottom left, top right or top left. It changes places with the button there, but never while a finger holds it. Only if no corner is visible, it stays at the edge like the others.
+  - All other buttons keep their corner. If the corner is outside the canvas, the button stays where the line around the sticker meets the edge of the canvas. If that is not possible either, it stays in the corner of the canvas. So all buttons can always be used. This is the same for the turn handle of Polaroids.
+  - If two buttons come too close, they move apart.
 
 ### 3.8 Borders, colour and pattern
 
@@ -178,22 +194,28 @@ For the whole collage, in Frames mode:
 
 **Pattern:** None, Dots, Stripes, Checks, Squared paper, Scales, Confetti, Hearts, Stars, then a tile for an own photo. Tiles are 56 x 56 px with radius 12 px.
 
-- The pattern lies behind everything: lines, edge, empty places and behind Polaroids.
+- The pattern lies behind everything: lines, edge, empty places and behind Polaroids. Hearts and Stars in grids are different, see below.
 - Patterns always use the chosen colour, also in their tiles. Changing the colour keeps the pattern.
 - The second colour is automatic: white -> `#c7c4bc`, cream -> `#a9bda0`, kite red -> `#f2cfd0`, night blue -> `#f6efe2`, all others -> white. For a very light own colour: `#c7c4bc`.
 - **Own photo:** fills the background, centred and cropped, never stretched. No moving or zooming. Stored like the other photos, but it does not count as one of the 9. Tapping the tile again chooses another photo. "None" removes it. Tapping a colour replaces the photo with that colour.
+- **Hearts and Stars in grids:** the photos never cut off a shape.
+  - The shapes lie in one row in the middle of every border, between the photos and on the outside.
+  - Their size is about two thirds of the width of that border, so they grow with the sliders Between and Outside. Without a border there are no shapes.
+  - Where borders meet there is exactly one shape. Between two such points the shapes have even distances, about 2.4 times their size. Shapes never touch each other, and no photo covers one.
+  - They follow when lines are dragged. Empty places show the plain colour, without shapes.
+  - Saved collages with Hearts or Stars get this look too. Polaroids and the tiles in the menu keep the even pattern.
 - Patterns are drawn in code, from one shared definition for screen and saved picture. No picture files.
 - **Sizes:** the short side of the canvas is 732 units. In the tiles of the menu, one unit is 1 px.
 
 | Pattern | Size in units |
 |---|---|
-| Dots | Tile 18, circle radius 3.5 in the middle |
+| Dots | Distance about 18, circle radius 3.5. One line goes exactly through the middle, upright and level, and the outer lines are 7.3 from all four sides, in the middle of a border of 2 percent |
 | Stripes | 45 degrees, each stripe 8 wide |
-| Checks | Tile 20, a vertical and a horizontal band of 10, each with 50 percent opacity |
+| Checks | Tile about 10, a vertical and a horizontal band of about 5, each with 50 percent opacity. All four sides start with a whole band, and one band lies exactly in the middle. So a border of 2 percent shows three checks |
 | Squared paper | Tile 14, lines 1.2 wide |
-| Scales | Tile 22, half circles with radius 11, every second row shifted by half a tile, lines 2 wide |
+| Scales | Tile 22, half circles with radius 11, every second row shifted by half a tile, lines 2 wide. The point between two scales lies exactly in the middle of the canvas |
 | Confetti | Tile 32, two small circles and two small tilted bars |
-| Hearts and Stars | Tile 24, one shape about 10 wide in the middle |
+| Hearts and Stars | Only behind Polaroids and in the menu: tile 24, one shape about 10 wide in the middle |
 
 ### 3.9 Undo
 
@@ -228,7 +250,8 @@ A new version loads in the background and is used the next time the app starts. 
 - Nothing selected: one dark button **Add text** in the middle of the panel.
 - **Add text** puts a text in the middle of the collage and opens the keyboard. The user types in a field directly above the keyboard, and the collage shows the text live. Tapping Done or outside closes the field. An empty text is removed.
 - Tapping a text selects it, tapping it again edits it, tapping beside it deselects it.
-- Same gestures, corner handle and delete button as stickers. Text and stickers share one order and always lie above the photos. The touched one comes to the front.
+- A selected text shows a pencil button, which does the same as the second tap.
+- Same gestures, corner handle, delete button and copy button as stickers, see 3.7. Text and stickers share one order and always lie above the photos. The touched one comes to the front.
 - Line breaks only where the user makes them. A new text starts small enough to fit on the canvas.
 - Groups **Font, Colour, Style**:
   - **Font:** tiles with "Aa", 72 x 60 px: Hanken Grotesk, Caveat 700, DM Serif Display, Lobster, Rubik Mono One, Special Elite.
@@ -316,6 +339,17 @@ Phases 1 to 8 are version 1 and finished. Their texts describe what was built th
 - **Problem:** nobody can write "Happy Birthday" on a collage.
 - **Build:** 3.13.
 - **Done when:** every font, colour and style looks the same on screen and in the saved picture, also with umlauts, several lines and Urdu, and texts are still there after closing the app.
+
+### Phase 13: five small improvements
+
+- **Problem:** stickers and texts only react in their own mode, the layout previews are only grey boxes, nothing shows how to edit a text, equal stickers must be added and resized one by one, and the photos cut off parts of the hearts.
+- **Build:** the taps in 3.3, the photos in the previews from 3.1, the pencil and copy buttons from 3.7 and 3.13, and Hearts and Stars in grids from 3.8.
+- **Done when:**
+  - Stickers and texts can be tapped in all four modes, also where they cover a photo, a line or an empty place.
+  - The previews with 1, 5 and 9 photos match the collage that opens.
+  - The pencil and copy buttons work for small, turned and overlapping items and at every edge of the canvas.
+  - Hearts and Stars look the same on screen and in the saved picture (automatic comparison), in every shape, with thin and wide borders and with dragged lines.
+  - Everything can be undone, and old collages still open.
 
 In every phase, old saved collages must open unchanged. This is tested.
 

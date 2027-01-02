@@ -65,14 +65,32 @@ export function stickerPlace({ picture, centerX, centerY, size, angle }: Sticker
   return { frame, photo: frame, angle }
 }
 
+/** From one sticker to the next one that is added or copied, in fractions of the canvas */
+const STEP = 0.05
+
+function isTaken(stickers: Sticker[], { x, y }: Point): boolean {
+  return stickers.some(({ centerX, centerY }) => Math.hypot(centerX - x, centerY - y) < 0.02)
+}
+
 /** The middle, or a place a little beside the ones that were added before. */
 function freePlace(stickers: Sticker[]): Point {
   let center = 0.5
-  const isTaken = () =>
-    stickers.some(({ centerX, centerY }) => Math.hypot(centerX - center, centerY - center) < 0.02)
-  while (isTaken() && center < 0.8) center += 0.05
+  while (isTaken(stickers, { x: center, y: center }) && center < 0.8) center += STEP
   return { x: center, y: center }
 }
+
+/** The next free place to the bottom right. If the canvas ends there, the next one to the top left. */
+function placeBeside(stickers: Sticker[], { x, y }: Point): Point {
+  for (const step of [STEP, -STEP]) {
+    for (let at = { x: x + step, y: y + step }; isOnCanvas(at); at = { x: at.x + step, y: at.y + step }) {
+      if (!isTaken(stickers, at)) return at
+    }
+  }
+  // In the two other corners there is no room in either direction.
+  return { x: x + (x < 0.5 ? STEP : -STEP), y: y + (y < 0.5 ? STEP : -STEP) }
+}
+
+const isOnCanvas = ({ x, y }: Point) => Math.min(x, y) >= 0 && Math.max(x, y) <= 1
 
 /** A new text, as large as it can be. It only belongs to the collage after `putText`. */
 export function createText(stickers: Sticker[], id: string, picture: TextContent, canvas: Size): TextSticker {
@@ -116,4 +134,12 @@ export function moveSticker(stickers: Sticker[], id: string, canvas: Size, gestu
   if (!sticker) return stickers
   const moved = moveFrame(sticker, canvas, gesture, isText(sticker) ? TEXT_LIMITS : STICKER_LIMITS)
   return moved === sticker ? front : front.map((other) => (other === sticker ? moved : other))
+}
+
+/** A second sticker or text, a little beside the first one. It has the same size, angle and look and lies at the front. */
+export function copySticker(stickers: Sticker[], id: string, copyId: string): Sticker[] {
+  const sticker = stickers.find((other) => other.id === id)
+  if (!sticker) return stickers
+  const { x, y } = placeBeside(stickers, { x: sticker.centerX, y: sticker.centerY })
+  return [...stickers, { ...sticker, id: copyId, centerX: x, centerY: y }]
 }

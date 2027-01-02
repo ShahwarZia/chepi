@@ -1,40 +1,54 @@
 <template>
-  <div class="selection" :class="{ light }" :style="css">
-    <button
-      v-if="deleteLabel && !editor.isMoving"
-      class="handle"
-      :class="deleteCorner"
-      :aria-label="deleteLabel"
-      @click.stop="emit('delete')"
-    >
-      <AppIcon name="close" :size="16" :stroke="2.8" :style="upright" />
-    </button>
+  <div class="selection">
+    <div class="line" :class="{ light }" :style="[css, lineStyle]" />
+    <template v-if="!editor.isMoving">
+      <button
+        v-for="{ button, label } in buttons"
+        :key="button"
+        class="handle"
+        :style="at(points[button])"
+        :aria-label="label"
+        @click.stop="emit('press', button)"
+      >
+        <AppIcon v-bind="LOOKS[button]" :size="16" />
+      </button>
+    </template>
     <div
       class="handle turn"
+      :class="{ hidden: editor.isMoving && !holding }"
       aria-hidden="true"
-      :class="turnCorner"
+      :style="at(points.turn)"
       @pointerdown.stop="pointerdown"
       @pointermove.stop="pointermove"
       @pointerup.stop="pointerup"
       @pointercancel.stop="pointerup"
       @click.stop
     >
-      <AppIcon name="turn" :size="16" :stroke="2.4" :style="upright" />
+      <AppIcon name="turn" :size="16" :stroke="2.4" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed } from 'vue'
+import { type CSSProperties, computed, ref } from 'vue'
 import { canvasSize, type Shape } from '../model/canvas'
+import { buttonPoints, cornerToTurn, type CornerButton } from '../model/corners'
 import type { Point } from '../model/placement'
-import { centerOf, type FrameGesture, type Place, turn } from '../model/polaroids'
+import { centerOf, type FrameGesture, type Place } from '../model/polaroids'
 import AppIcon from '../ui/AppIcon.vue'
 import { useEditorStore } from './editor'
 import { toCanvas } from './screenPosition'
 
+type Button = Exclude<CornerButton, 'turn'>
+
+const LOOKS = {
+  delete: { name: 'remove', stroke: 2.4 },
+  edit: { name: 'pencil', stroke: 2.4 },
+  copy: { name: 'copy', stroke: 2.4 },
+} as const
+
 /** The frame around the selected Polaroid or sticker. One finger resizes and turns with its handle. */
-const { place, shape, area, deleteLabel } = defineProps<{
+const { place, shape, area, unit, light, buttons = [] } = defineProps<{
   place: Place
   shape: Shape
   area: () => DOMRect | undefined
@@ -42,39 +56,48 @@ const { place, shape, area, deleteLabel } = defineProps<{
   css: CSSProperties
   /** A white frame with some distance, for stickers */
   light?: boolean
-  /** Shows a button to delete the selected thing. */
-  deleteLabel?: string
+  /** How many units of the collage one pixel on the screen is */
+  unit: number
+  /** What else can be done with the selected thing. The names are for screen readers. */
+  buttons?: { button: Button; label: string }[]
 }>()
-const emit = defineEmits<{ move: [gesture: FrameGesture]; delete: [] }>()
+const emit = defineEmits<{ move: [gesture: FrameGesture]; press: [button: Button] }>()
 const editor = useEditorStore()
 
-/** From the centre of the frame, as directions */
-const CORNERS = { 'top-right': [1, -1], 'top-left': [-1, -1], 'bottom-left': [-1, 1], 'bottom-right': [1, 1] } as const
-type Corner = keyof typeof CORNERS
+/** In pixels. The touch areas are circles of 44 px, and the circles that are visible have 28 px. */
+const OUTLINE = { distance: 6, minSide: 56, inset: 4, apart: 46 }
+const outline = computed(() => (light ? OUTLINE : { ...OUTLINE, distance: 0, minSide: 0 }))
+const lineStyle = computed(() => ({
+  '--distance': `${outline.value.distance}px`,
+  '--min-side': `${outline.value.minSide}px`,
+  // The place has the number of the sticker, which would lift the line above the buttons.
+  zIndex: 'auto',
+}))
 
-const upright = computed(() => ({ transform: `rotate(${-place.angle}deg)` }))
+const inUnits = computed(() => {
+  const { distance, minSide, inset, apart } = outline.value
+  return { distance: distance * unit, minSide: minSide * unit, inset: inset * unit, apart: apart * unit }
+})
+/** A finger holds the turn handle. */
+const holding = ref(false)
+const turnAt = computed<CornerButton>((old) =>
+  // The handle must not jump to another corner under the finger.
+  holding.value && old ? old : cornerToTurn(place, canvasSize(shape), inUnits.value),
+)
+const points = computed(() =>
+  buttonPoints(
+    ['turn', ...buttons.map(({ button }) => button)],
+    place,
+    canvasSize(shape),
+    inUnits.value,
+    turnAt.value,
+  ),
+)
 
-function isOnCanvas(corner: Corner): boolean {
-  const { frame, angle } = place
-  const center = centerOf(frame)
-  const [x, y] = CORNERS[corner]
-  const point = turn({ x: center.x + (x * frame.width) / 2, y: center.y + (y * frame.height) / 2 }, center, angle)
+function at({ x, y }: Point): CSSProperties {
   const { width, height } = canvasSize(shape)
-  return point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height
+  return { left: `${(x / width) * 100}%`, top: `${(y / height) * 100}%` }
 }
-
-/** The first corner that can be reached, because the others can hang over the edge. */
-const deleteCorner = computed<Corner>(() => {
-  const wanted: Corner[] = ['top-right', 'top-left', 'bottom-left', 'bottom-right']
-  return wanted.find(isOnCanvas) ?? 'top-right'
-})
-const turnCorner = computed<Corner>((old) => {
-  // The handle must not jump to another corner while a finger holds it.
-  if (editor.isMoving && old) return old
-  const wanted: Corner[] = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
-  const free = wanted.filter((corner) => !deleteLabel || corner !== deleteCorner.value)
-  return free.find(isOnCanvas) ?? free[0]!
-})
 
 let pointer: number | null = null
 let start = { distance: 1, angle: 0 }
@@ -89,6 +112,7 @@ function measure(event: PointerEvent) {
 function pointerdown(event: PointerEvent) {
   if (!event.isPrimary) return
   pointer = event.pointerId
+  holding.value = true
   if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(pointer)
   start = measure(event)
   editor.startGesture()
@@ -103,34 +127,37 @@ function pointermove(event: PointerEvent) {
 function pointerup(event: PointerEvent) {
   if (event.pointerId !== pointer) return
   pointer = null
+  holding.value = false
   editor.endGesture()
 }
 </script>
 
 <style scoped>
 .selection {
-  --distance: 0px;
   position: absolute;
+  inset: 0;
   /* Above everything that can be selected, which is stacked with its own numbers */
   z-index: 1000;
   pointer-events: none;
 }
 
-.selection::before {
+.line {
+  /* Half a side is 50 percent, so a small frame gets a line that is further away. */
+  --line: min(-1 * var(--distance), 50% - var(--min-side) / 2);
+  position: absolute;
+}
+
+.line::before {
   content: '';
   position: absolute;
-  inset: calc(-1 * var(--distance));
+  inset: var(--line);
   /* The thin second line keeps it visible on dark pictures, and the white one on light ones. */
   box-shadow:
     0 0 0 2px var(--ink),
     0 0 0 3px var(--on-ink);
 }
 
-.selection.light {
-  --distance: 6px;
-}
-
-.selection.light::before {
+.line.light::before {
   border: 2px solid var(--on-ink);
   border-radius: var(--radius-handle);
   box-shadow:
@@ -143,6 +170,7 @@ function pointerup(event: PointerEvent) {
   width: 44px;
   height: 44px;
   margin: -22px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -154,24 +182,8 @@ function pointerup(event: PointerEvent) {
   cursor: grab;
 }
 
-.top-right,
-.top-left {
-  top: calc(-1 * var(--distance));
-}
-
-.bottom-right,
-.bottom-left {
-  bottom: calc(-1 * var(--distance));
-}
-
-.top-right,
-.bottom-right {
-  right: calc(-1 * var(--distance));
-}
-
-.top-left,
-.bottom-left {
-  left: calc(-1 * var(--distance));
+.hidden {
+  visibility: hidden;
 }
 
 .handle::before {

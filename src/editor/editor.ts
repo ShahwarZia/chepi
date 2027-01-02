@@ -10,6 +10,7 @@ import {
   bringStickerToFront,
   type Collage,
   type CollageStyle,
+  copyStickerIn,
   createCollage,
   isEmpty,
   MAX_PHOTOS,
@@ -39,6 +40,7 @@ import { NoTransparencyError } from '../photos/copies'
 import { looksTheSame } from '../photos/sameCutOut'
 import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
+import type { StickerGroup } from '../stickers/library'
 import { isFontLoaded, loadFont, measureText } from '../text/fonts'
 import { isStorageFull, loadImported, loadPicture, loadRecent, type NewInLists, saveCollage, type StoredCollage } from '../storage/database'
 import { useStickerListsStore } from '../storage/stickerLists'
@@ -69,6 +71,9 @@ export const useEditorStore = defineStore('editor', () => {
   const canRedo = computed(() => (history.value?.future.length ?? 0) > 0)
 
   const mode = ref<Mode>('pictures')
+  // Here and not in the tools, so that they stay open while another mode is used.
+  const stickerGroup = ref<StickerGroup | 'custom' | 'recent'>('recent')
+  const textGroup = ref<'font' | 'color' | 'style'>('font')
   /** Shows that the dragged line has snapped to another one. */
   const guide = shallowRef<Segment | null>(null)
   const swapping = ref(false)
@@ -99,6 +104,8 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedWaiting = computed(() => collage.value?.tray.find(({ id }) => id === waitingId.value)?.id ?? null)
 
   const urls = new PictureUrls()
+  /** The small copies, only for the previews while the first layout is chosen. */
+  const smallUrls = new PictureUrls()
 
   // --- Opening photos -------------------------------------------------------------------------
 
@@ -131,6 +138,7 @@ export const useEditorStore = defineStore('editor', () => {
         job.done(known)
       } else if (photo) {
         urls.add(photo.id, photo.screen)
+        if (app.screen === 'layouts') smallUrls.add(photo.id, photo.small)
         unsavedPhotos.set(photo.id, photo)
         // Only the facts. The pictures themselves are stored apart from the collage.
         job.done({ id: photo.id, width: photo.width, height: photo.height })
@@ -268,6 +276,7 @@ export const useEditorStore = defineStore('editor', () => {
     mode.value = 'pictures'
     select(null)
     app.screen = 'editor'
+    smallUrls.clear()
   }
 
   function open(stored: StoredCollage) {
@@ -324,6 +333,9 @@ export const useEditorStore = defineStore('editor', () => {
     writing.value = null
     history.value = null
     urls.clear()
+    smallUrls.clear()
+    stickerGroup.value = 'recent'
+    textGroup.value = 'font'
     app.screen = 'start'
   }
 
@@ -513,8 +525,13 @@ export const useEditorStore = defineStore('editor', () => {
     void openPhotos([{ file, slot: null, adds: false, done }])
   }
 
+  /** A tap on a sticker or a text, in any mode. Both open their own mode. */
   function tapSticker(stickerId: string) {
-    if (mode.value === 'text' && selectedSticker.value === stickerId) {
+    const tapped = collage.value?.stickers.find(({ id }) => id === stickerId)
+    if (!tapped) return
+    const own = isText(tapped) ? 'text' : 'stickers'
+    if (mode.value !== own) setMode(own)
+    else if (own === 'text' && selectedSticker.value === stickerId) {
       startWriting(stickerId)
       return
     }
@@ -525,6 +542,15 @@ export const useEditorStore = defineStore('editor', () => {
   function removeSelectedSticker() {
     const stickerId = selectedSticker.value
     if (stickerId !== null) change((state) => removeSticker(state, stickerId))
+  }
+
+  /** The copy is selected, so that it can be moved or copied at once. */
+  function copySelectedSticker() {
+    const stickerId = selectedSticker.value
+    if (stickerId === null) return
+    const copyId = crypto.randomUUID()
+    change((state) => copyStickerIn(state, stickerId, copyId))
+    selectedStickerId.value = copyId
   }
 
   // --- Text mode -------------------------------------------------------------------------------
@@ -656,6 +682,7 @@ export const useEditorStore = defineStore('editor', () => {
     progress,
     loadingSlots,
     photoUrl: urls.get,
+    smallPhotoUrl: smallUrls.get,
     startWithPhotos,
     startWithLayout,
     chooseFirstLayout,
@@ -676,6 +703,8 @@ export const useEditorStore = defineStore('editor', () => {
     redoStep,
     mode,
     setMode,
+    stickerGroup,
+    textGroup,
     selectedSlot,
     select,
     tapSlot,
@@ -697,6 +726,7 @@ export const useEditorStore = defineStore('editor', () => {
     addOwnSticker,
     tapSticker,
     removeSelectedSticker,
+    copySelectedSticker,
     selectedText,
     writing,
     startWriting,
