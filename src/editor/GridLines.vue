@@ -8,11 +8,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { canvasSize } from '../model/canvas'
-import type { Collage } from '../model/collage'
+import { type Collage, isGrid } from '../model/collage'
 import { gridLines, type Segment } from '../model/lines'
 import { useEditorStore } from './editor'
 
-/** The handles on the lines. They only show what can be moved, useLineDrag does the work. */
+/** The handles on the lines. They only show what can be moved, useFrameDrag does the work. */
 const { collage } = defineProps<{ collage: Collage }>()
 const editor = useEditorStore()
 
@@ -29,7 +29,7 @@ function place({ upright, position, start, length }: Segment) {
 
 const handles = computed(() => {
   const { arrangement, style } = collage
-  if (arrangement.direction === 'free') return []
+  if (!isGrid(arrangement)) return []
   return gridLines(arrangement, style, size.value).map(({ segment }) => ({
     upright: segment.upright,
     style: place(segment),

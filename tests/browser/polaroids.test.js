@@ -17,7 +17,7 @@ async function openPolaroids() {
   const button = (name) => page.getByRole('button', { name, exact: true })
   await page.goto(REAL)
   await pick(page, button('Pick photos'), photos)
-  await button('Layout 4').tap()
+  await button('Layout 6').tap()
   await button('Share').waitFor()
   await button('Frames').tap()
   const canvas = await page.locator('.stage svg').first().boundingBox()

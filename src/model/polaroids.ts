@@ -1,4 +1,5 @@
 import type { Rect, Size } from './canvas'
+import { isInside, type Outline } from './outline'
 import type { Gesture, Point } from './placement'
 
 /**
@@ -28,8 +29,11 @@ const STRAIGHT = 4
 /** What the fingers did. `angle` is null if they cannot turn anything, as with one finger. */
 export type FrameGesture = Gesture & { angle: number | null }
 
-/** The space of a frame and its photo before it is turned around the centre of the frame. */
-export type Place = { frame: Rect; photo: Rect; angle: number }
+/**
+ * The space of a frame and its photo before it is turned around the centre of the frame. With an outline,
+ * `frame` and `photo` are the box around it, and only the part inside the outline is visible.
+ */
+export type Place = { frame: Rect; photo: Rect; angle: number; outline?: Outline }
 
 export function centerOf(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
@@ -42,7 +46,8 @@ export function turn(point: Point, around: Point, degrees: number): Point {
   return { x: around.x + x * cos - y * sin, y: around.y + x * sin + y * cos }
 }
 
-export function contains({ frame, angle }: Place, point: Point): boolean {
+export function contains({ frame, angle, outline }: Place, point: Point): boolean {
+  if (outline) return isInside(outline, point)
   const { x, y } = turn(point, centerOf(frame), -angle)
   return x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height
 }

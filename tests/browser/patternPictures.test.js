@@ -19,7 +19,7 @@ test.each(SHAPES.map((shape, index) => [shape, index]))(
   'the saved picture matches the screen in %s: patterns and photo',
   async (shape, index) => {
     // Polaroids show the most of what lies behind them.
-    const { context, page, button } = await openCollage(browser, photos.slice(0, 4), { scale: 3, layout: 'Layout 4' })
+    const { context, page, button } = await openCollage(browser, photos.slice(0, 4), { scale: 3, layout: 'Layout 6' })
     await button('Frames').tap()
     await button('Shape').tap()
     await button(shape).tap()

@@ -99,12 +99,12 @@ test('the sizes of the menu, and undo and redo exactly in the middle', async () 
 })
 
 test('the row of layouts opens at the current one', async () => {
-  const { context, page, button } = await openLayout(3, 'Layout 5')
+  const { context, page, button } = await openLayout(3, 'Layout 10')
   await button('Frames').tap()
-  const { x, width } = await button('3 photos, layout 5').boundingBox()
+  const { x, width } = await button('3 photos, layout 10').boundingBox()
   expect(x).toBeGreaterThan(0)
   expect(x + width).toBeLessThanOrEqual(374)
-  await button('3 photos, layout 5').tap()
+  await button('3 photos, layout 10').tap()
   await context.close()
 })
 

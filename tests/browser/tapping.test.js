@@ -107,7 +107,7 @@ test('the sticker comes before an empty place, and the handle of a line before t
 })
 
 test('with Polaroids too, and not while a photo has to be chosen', async () => {
-  const { context, page, button, at, mode, selected } = await openWith([0.27, 0.27], [0.73, 0.75], { layout: 'Layout 4' })
+  const { context, page, button, at, mode, selected } = await openWith([0.27, 0.27], [0.73, 0.75], { layout: 'Layout 6' })
   await button('Frames').tap()
   await page.touchscreen.tap(...at([0.27, 0.27]))
   expect([await mode(), await selected()]).toEqual(['Stickers', 'Balloon'])

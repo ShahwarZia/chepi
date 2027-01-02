@@ -72,8 +72,8 @@ test.each([
 })
 
 test.each([
-  [5, 'Layout 4', '4:5'],
-  [9, 'Layout 3', '3:2'],
+  [5, 'Layout 9', '4:5'],
+  [9, 'Layout 7', '3:2'],
 ])('the saved picture matches the screen: %s Polaroids, %s, %s', async (count, layout, shape) => {
   const { context, page, cdp, button } = await openCollage(count, { scale: 2, layout })
   await button('Frames').tap()

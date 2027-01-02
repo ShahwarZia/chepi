@@ -14,6 +14,7 @@ import {
   createCollage,
   isEmpty,
   MAX_PHOTOS,
+  moveCollageHandle,
   moveCollageLine,
   movePhotoInSlot,
   movePolaroid as movePolaroidInCollage,
@@ -32,6 +33,7 @@ import {
 } from '../model/collage'
 import { addStep, changeAllSteps, changeStepsFrom, type History, redo, startHistory, undo } from '../model/history'
 import type { Line, Segment } from '../model/lines'
+import type { Handle } from '../model/playful'
 import type { Gesture, Photo, Point } from '../model/placement'
 import type { FrameGesture } from '../model/polaroids'
 import { createText, isText, recentSticker, type StickerPicture, type TextSticker } from '../model/stickers'
@@ -696,6 +698,10 @@ export const useEditorStore = defineStore('editor', () => {
     guide.value = moved.guide
   }
 
+  function dragHandle(handle: Handle, to: Point, inset: number) {
+    if (gestureStart) draft.value = moveCollageHandle(gestureStart, handle, to, inset)
+  }
+
   /** While a slider or the colour picker moves. `endGesture` makes it one step. */
   function previewStyle(style: Partial<CollageStyle>) {
     gestureStart ??= collage.value
@@ -778,6 +784,7 @@ export const useEditorStore = defineStore('editor', () => {
     beginSticker,
     moveSticker,
     dragLine,
+    dragHandle,
     guide,
     previewStyle,
     changeStyle,

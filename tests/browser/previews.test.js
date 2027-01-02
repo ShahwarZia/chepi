@@ -40,7 +40,7 @@ test.each([1, 5, 9])('the previews with %i photos match the collage that opens',
     expect(page.problems).toEqual([])
     await context.close()
   }
-  expect(compared).toBe({ 1: 2, 5: 4, 9: 3 }[count])
+  expect(compared).toBe({ 1: 2, 5: 9, 9: 7 }[count])
 })
 
 test('places stay grey until their photo is ready, and layouts can be tapped at any time', async () => {
@@ -65,7 +65,7 @@ test('places stay grey until their photo is ready, and layouts can be tapped at 
   await button('Back to my collages').tap()
   await button('Pick a layout').tap()
   await button('9 photos').tap()
-  expect(await page.getByRole('button', { name: /^Layout/ }).count()).toBe(3)
+  expect(await page.getByRole('button', { name: /^Layout/ }).count()).toBe(7)
   expect(await page.locator('.layouts image').count()).toBe(0)
   expect(page.problems).toEqual([])
   await context.close()

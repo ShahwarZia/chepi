@@ -3,6 +3,7 @@ import { type Grid, type GridSpacing, slotCount, slotRects } from './grid'
 import { type Line, moveLine, type Segment } from './lines'
 import { type Gesture, type Photo, type PlacedPhoto, type Point, movePhoto, placeInMiddle } from './placement'
 import type { Pattern } from './patterns'
+import { type Handle, moveHandle, type Playful, playfulCount, playfulPlaces, type Spacing } from './playful'
 import {
   bringToFront,
   centerOf,
@@ -29,8 +30,16 @@ export type CollageStyle = GridSpacing & {
   photo: Photo | null
 }
 
-/** Where the photos are: in a grid without gaps, or as Polaroids that lie anywhere. */
-export type Arrangement = Grid | Polaroids
+/** Where the photos are: in a grid, in one of the playful layouts, or as Polaroids that lie anywhere. */
+export type Arrangement = Grid | Playful | Polaroids
+
+export function isGrid(arrangement: Arrangement): arrangement is Grid {
+  return arrangement.direction === 'rows' || arrangement.direction === 'columns'
+}
+
+export function isPlayful(arrangement: Arrangement): arrangement is Playful {
+  return !isGrid(arrangement) && arrangement.direction !== 'free'
+}
 
 /** Everything that makes up a collage. It is never changed, every change makes a new one. */
 export type Collage = {
@@ -50,7 +59,8 @@ export type Collage = {
 const START_STYLE: CollageStyle = { gap: 0.02, edge: 0.02, corners: 0, color: '#ffffff', pattern: null, photo: null }
 
 function placeCount(arrangement: Arrangement): number {
-  return arrangement.direction === 'free' ? arrangement.frames.length : slotCount(arrangement)
+  if (arrangement.direction === 'free') return arrangement.frames.length
+  return isGrid(arrangement) ? slotCount(arrangement) : playfulCount(arrangement)
 }
 
 export function createCollage(layoutId: string, arrangement: Arrangement, shape: Shape = DEFAULT_SHAPE): Collage {
@@ -112,10 +122,10 @@ export function pictureIds({
 }
 
 /** The place of every photo. In a grid, frame and photo are the same and nothing is turned. */
-export function arrange(arrangement: Arrangement, spacing: GridSpacing, size: Size): Place[] {
-  return arrangement.direction === 'free'
-    ? arrangement.frames.map((frame) => framePlace(frame, size))
-    : slotRects(arrangement, spacing, size).map((rect) => ({ frame: rect, photo: rect, angle: 0 }))
+export function arrange(arrangement: Arrangement, spacing: Spacing, size: Size): Place[] {
+  if (arrangement.direction === 'free') return arrangement.frames.map((frame) => framePlace(frame, size))
+  if (!isGrid(arrangement)) return playfulPlaces(arrangement, spacing, size)
+  return slotRects(arrangement, spacing, size).map((rect) => ({ frame: rect, photo: rect, angle: 0 }))
 }
 
 export function collagePlaces(collage: Collage): Place[] {
@@ -124,7 +134,10 @@ export function collagePlaces(collage: Collage): Place[] {
 
 /** The slots from the back to the front, as they have to be drawn. */
 export function drawOrder({ arrangement, slots }: Pick<Collage, 'arrangement' | 'slots'>): number[] {
-  return arrangement.direction === 'free' ? arrangement.order : slots.map((_, index) => index)
+  if (arrangement.direction === 'free') return arrangement.order
+  const all = slots.map((_, index) => index)
+  // The first photo is the one in the shape on top.
+  return arrangement.direction === 'centre' ? [...all.slice(1), 0] : all
 }
 
 /** The topmost slot at a point, or null. */
@@ -133,9 +146,9 @@ export function slotAt(collage: Collage, point: Point): number | null {
   return [...drawOrder(collage)].reverse().find((slot) => contains(places[slot]!, point)) ?? null
 }
 
-/** The radius for a slot. A small slot can at most become fully round. Polaroids stay square. */
+/** The radius for a slot of a grid. A small slot can at most become fully round. Outlines are already round. */
 export function cornerRadius(collage: Collage, slot: Size): number {
-  if (collage.arrangement.direction === 'free') return 0
+  if (!isGrid(collage.arrangement)) return 0
   const canvas = canvasSize(collage.shape)
   const wanted = collage.style.corners * Math.min(canvas.width, canvas.height)
   return Math.min(wanted, slot.width / 2, slot.height / 2)
@@ -158,10 +171,18 @@ export function moveCollageLine(
   snapDistance: number,
 ): { collage: Collage; guide: Segment | null } {
   const { arrangement } = collage
-  if (arrangement.direction === 'free') return { collage, guide: null }
+  if (!isGrid(arrangement)) return { collage, guide: null }
   const canvas = canvasSize(collage.shape)
   const { grid, guide } = moveLine(arrangement, collage.style, canvas, line, position, snapDistance)
   return { collage: grid === arrangement ? collage : { ...collage, arrangement: grid }, guide }
+}
+
+/** Moves a round handle. `to` and `inset` are in the units of `canvasSize`. */
+export function moveCollageHandle(collage: Collage, handle: Handle, to: Point, inset: number): Collage {
+  const { arrangement, style, shape } = collage
+  if (!isPlayful(arrangement)) return collage
+  const moved = moveHandle(arrangement, style, canvasSize(shape), handle, to, inset)
+  return moved === arrangement ? collage : { ...collage, arrangement: moved }
 }
 
 export function setShape(collage: Collage, shape: Shape): Collage {

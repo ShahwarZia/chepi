@@ -2,12 +2,13 @@
   <svg :viewBox="`0 0 ${size.width} ${size.height}`" aria-hidden="true">
     <rect :width="size.width" :height="size.height" :class="isFree ? 'table' : 'paper'" />
     <g
-      v-for="({ frame, photo, angle }, index) in places"
+      v-for="({ frame, photo, angle, outline }, index) in places"
       :key="index"
       :transform="`rotate(${angle} ${centerOf(frame).x} ${centerOf(frame).y})`"
     >
       <PolaroidPaper v-if="isFree" :frame />
-      <rect v-bind="photo" class="photo" />
+      <path v-if="outline" :d="pathOf(outline)" fill-rule="evenodd" class="photo" />
+      <rect v-else v-bind="photo" class="photo" />
     </g>
   </svg>
 </template>
@@ -17,6 +18,7 @@ import { computed } from 'vue'
 import { canvasSize, type Shape } from '../model/canvas'
 import { arrange, type Arrangement } from '../model/collage'
 import type { GridSpacing } from '../model/grid'
+import { pathOf } from '../model/outline'
 import { centerOf } from '../model/polaroids'
 import PolaroidPaper from '../ui/PolaroidPaper.vue'
 
