@@ -65,7 +65,7 @@ const handles = (page) =>
     }),
   )
 
-test('copy: beside the first one, selected, at the front, one undo step', async () => {
+test('copy: a little to the bottom right, selected, at the front, one undo step', async () => {
   const { context, page, button } = await open()
   await button('Stickers').tap()
   await button('Love').tap()
@@ -117,6 +117,20 @@ test('the pencil opens the field like the second tap, and the copy of a text has
   await context.close()
 })
 
+test('a text that reaches over the edge can be turned there, several times', async () => {
+  const { context, page, cdp, moveTo, write } = await open()
+  await write('Happy Birthday')
+  await moveTo(0.97, 0.5)
+  const turns = []
+  for (let step = 0; step < 3; step++) {
+    const from = await middleOf(page.locator('.handle.turn'))
+    await touch(page, cdp, [[from, [from[0] - 25, from[1] + 25]]], { steps: 10, hold: 100 })
+    turns.push((await placed(page))[0].turn)
+  }
+  expect(new Set(turns).size).toBe(3)
+  await context.close()
+})
+
 const PLACES = [[0.5, 0.5], [0, 0.5], [1, 0.5], [0.5, 0], [0.5, 1], [0, 0], [1, 1], [0.08, 0.93], [0.9, 0.2]]
 
 test.each([
@@ -136,36 +150,21 @@ test.each([
     await button('Balloon').tap()
   }
   await resize(scale, degrees)
-  const seen = []
   for (const [x, y] of PLACES) {
     await moveTo(x, y)
     const found = await handles(page)
     const where = `${name} at ${x}, ${y}: ${JSON.stringify(found)}`
-    const names = found.map(({ name }) => name.split(' ')[0].toLowerCase())
-    seen.push(names.length)
-    expect(names, where).toEqual(expect.arrayContaining(['delete', 'turn']))
-    // Copy is hidden first.
-    if (isText && names.includes('copy')) expect(names, where).toContain('edit')
-    const angle = (degrees * Math.PI) / 180
+    expect(found.map(({ name }) => name.split(' ')[0].toLowerCase()).sort(), where).toEqual(
+      isText ? ['copy', 'delete', 'edit', 'turn'] : ['copy', 'delete', 'turn'],
+    )
     for (const [index, a] of found.entries()) {
-      for (const b of found.slice(index + 1)) {
-        // The touch areas are turned like the sticker.
-        const [dx, dy] = [a.x - b.x, a.y - b.y]
-        const along = Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle))
-        const across = Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle))
-        expect(Math.max(along, across), where).toBeGreaterThanOrEqual(44)
-      }
-      const isOptional = !/Delete|turn/.test(a.name)
-      if (isOptional) {
-        expect(a.reachable, where).toBe(true)
-        expect(a.x, where).toBeGreaterThan(canvas.x - 9)
-        expect(a.x, where).toBeLessThan(canvas.x + canvas.width + 9)
-      }
+      expect(a.reachable, where).toBe(true)
+      expect(Math.min(a.x - canvas.x, canvas.x + canvas.width - a.x), where).toBeGreaterThan(3)
+      expect(Math.min(a.y - canvas.y, canvas.y + canvas.height - a.y), where).toBeGreaterThan(3)
+      // The touch areas are circles of 44 px.
+      for (const b of found.slice(index + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), where).toBeGreaterThan(44)
     }
-    if (x === 0.5 && y === 0.5) expect(names.length, where).toBe(isText ? 4 : 3)
   }
-  // At the left edge, in the corners and so on, some are hidden.
-  expect(Math.min(...seen)).toBeLessThan(isText ? 4 : 3)
   await moveTo(0.5, 0.5)
   await button(isText ? 'Copy text' : 'Copy sticker').tap()
   expect(await page.locator('.stage .sticker').count()).toBe(2)

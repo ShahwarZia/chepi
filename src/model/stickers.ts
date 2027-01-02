@@ -1,7 +1,7 @@
 import type { Size } from './canvas'
 import type { Point } from './placement'
 import { startSize, type TextContent, textSize } from './text'
-import { centerOf, type Frame, type FrameGesture, type Limits, mayTouch, moveFrame, type Place, turnedSize } from './polaroids'
+import { type Frame, type FrameGesture, type Limits, mayTouch, moveFrame, type Place } from './polaroids'
 
 /** From the library, or a cut-out of the user that is stored like a photo. */
 export type StickerPicture =
@@ -65,14 +65,32 @@ export function stickerPlace({ picture, centerX, centerY, size, angle }: Sticker
   return { frame, photo: frame, angle }
 }
 
+/** From one sticker to the next one that is added or copied, in fractions of the canvas */
+const STEP = 0.05
+
+function isTaken(stickers: Sticker[], { x, y }: Point): boolean {
+  return stickers.some(({ centerX, centerY }) => Math.hypot(centerX - x, centerY - y) < 0.02)
+}
+
 /** The middle, or a place a little beside the ones that were added before. */
 function freePlace(stickers: Sticker[]): Point {
   let center = 0.5
-  const isTaken = () =>
-    stickers.some(({ centerX, centerY }) => Math.hypot(centerX - center, centerY - center) < 0.02)
-  while (isTaken() && center < 0.8) center += 0.05
+  while (isTaken(stickers, { x: center, y: center }) && center < 0.8) center += STEP
   return { x: center, y: center }
 }
+
+/** The next free place to the bottom right. If the canvas ends there, the next one to the top left. */
+function placeBeside(stickers: Sticker[], { x, y }: Point): Point {
+  for (const step of [STEP, -STEP]) {
+    for (let at = { x: x + step, y: y + step }; isOnCanvas(at); at = { x: at.x + step, y: at.y + step }) {
+      if (!isTaken(stickers, at)) return at
+    }
+  }
+  // In the two other corners there is no room in either direction.
+  return { x: x + (x < 0.5 ? STEP : -STEP), y: y + (y < 0.5 ? STEP : -STEP) }
+}
+
+const isOnCanvas = ({ x, y }: Point) => Math.min(x, y) >= 0 && Math.max(x, y) <= 1
 
 /** A new text, as large as it can be. It only belongs to the collage after `putText`. */
 export function createText(stickers: Sticker[], id: string, picture: TextContent, canvas: Size): TextSticker {
@@ -118,58 +136,10 @@ export function moveSticker(stickers: Sticker[], id: string, canvas: Size, gestu
   return moved === sticker ? front : front.map((other) => (other === sticker ? moved : other))
 }
 
-/** The free space between a sticker and its copy, as a fraction of the short side of the canvas */
-const COPY_SPACE = 0.02
-
-/**
- * The centre of a copy, in fractions of the canvas. It lies left or right of the sticker, where more space
- * is, or above or below if it only fits there. A place that another sticker already has is left out, so
- * that several copies in a row never cover each other.
- */
-function placeBeside(stickers: Sticker[], sticker: Sticker, canvas: Size): Point {
-  const { frame, angle } = stickerPlace(sticker, canvas)
-  const center = centerOf(frame)
-  const box = turnedSize(frame, angle)
-  const space = COPY_SPACE * Math.min(canvas.width, canvas.height)
-  const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)].map(Math.abs) as [number, number]
-  // The shortest way on which the two turned frames do not cover each other
-  const way = {
-    x: Math.min(frame.width / cos, frame.height / sin) + space,
-    y: Math.min(frame.width / sin, frame.height / cos) + space,
-  }
-  const right = { x: way.x, y: 0 }
-  const left = { x: -way.x, y: 0 }
-  const down = { x: 0, y: way.y }
-  const up = { x: 0, y: -way.y }
-  const sides = [
-    ...(center.x <= canvas.width / 2 ? [right, left] : [left, right]),
-    ...(center.y <= canvas.height / 2 ? [down, up] : [up, down]),
-  ]
-  const places = [1, 2, 3, 4, 5].flatMap((step) =>
-    sides.map(({ x, y }) => ({ x: center.x + x * step, y: center.y + y * step })),
-  )
-  const isInside = ({ x, y }: Point, width: number, height: number) =>
-    x >= width / 2 && x <= canvas.width - width / 2 && y >= height / 2 && y <= canvas.height - height / 2
-  const taken = stickers.map((other) => ({ x: other.centerX * canvas.width, y: other.centerY * canvas.height }))
-  const isFree = ({ x, y }: Point) =>
-    taken.every((other) => Math.hypot(other.x - x, other.y - y) >= Math.min(way.x, way.y) / 2)
-  // Large ones may not fit anywhere. Then only their centre stays on the canvas, like with the fingers.
-  const clamped = places.map(({ x, y }) => ({
-    x: Math.min(Math.max(x, 0), canvas.width),
-    y: Math.min(Math.max(y, 0), canvas.height),
-  }))
-  const { x, y } =
-    places.find((place) => isInside(place, box.width, box.height) && isFree(place)) ??
-    places.find((place) => isInside(place, 0, 0) && isFree(place)) ??
-    clamped.find(isFree) ??
-    clamped[0]!
-  return { x: x / canvas.width, y: y / canvas.height }
-}
-
-/** A second sticker or text beside the first one. It has the same size, angle and look and lies at the front. */
-export function copySticker(stickers: Sticker[], id: string, copyId: string, canvas: Size): Sticker[] {
+/** A second sticker or text, a little beside the first one. It has the same size, angle and look and lies at the front. */
+export function copySticker(stickers: Sticker[], id: string, copyId: string): Sticker[] {
   const sticker = stickers.find((other) => other.id === id)
   if (!sticker) return stickers
-  const { x, y } = placeBeside(stickers, sticker, canvas)
+  const { x, y } = placeBeside(stickers, { x: sticker.centerX, y: sticker.centerY })
   return [...stickers, { ...sticker, id: copyId, centerX: x, centerY: y }]
 }

@@ -1,60 +1,99 @@
-import type { Size } from './canvas'
+import type { Rect, Size } from './canvas'
+import type { Point } from './placement'
 import { centerOf, type Place, turn } from './polaroids'
 
-/** From the centre of a frame, as directions */
-const CORNERS = { 'top-right': [1, -1], 'top-left': [-1, -1], 'bottom-left': [-1, 1], 'bottom-right': [1, 1] } as const
-export type Corner = keyof typeof CORNERS
-export type CornerButton = 'delete' | 'turn' | 'edit' | 'copy'
+/** Each button belongs to one corner and never changes it. As directions from the centre of the frame. */
+const CORNERS = { copy: [-1, -1], delete: [1, -1], turn: [1, 1], edit: [-1, 1] } as const
+export type CornerButton = keyof typeof CORNERS
 
-/** Where each button wants to be. The first ones in this list choose first. */
-const WISHES: Record<CornerButton, Corner[]> = {
-  delete: ['top-right', 'top-left', 'bottom-left', 'bottom-right'],
-  turn: ['bottom-right', 'bottom-left', 'top-right', 'top-left'],
-  edit: ['bottom-left', 'top-left', 'bottom-right', 'top-right'],
-  copy: ['top-left', 'bottom-left', 'top-right', 'bottom-right'],
-}
-
-/** The line around a sticker, in pixels of the screen */
+/** All lengths are in the units of the canvas. */
 export type Outline = {
-  /** From the sticker to the line */
+  /** From the sticker to the line around it */
   distance: number
-  /** No side of the line is shorter, so that the buttons on its corners keep away from each other. */
+  /** No side of the line is shorter, so that a small sticker has room for its buttons. */
   minSide: number
+  /** From the edge of the canvas to the middle of a button */
+  inset: number
+  /** From the middle of one button to the next */
+  apart: number
 }
 
-function isReachable(corner: Corner, { frame, angle }: Place, canvas: Size, { distance, minSide }: Outline): boolean {
-  const center = centerOf(frame)
-  const [x, y] = CORNERS[corner]
-  const half = (side: number) => Math.max(side / 2 + distance, minSide / 2)
-  const point = turn({ x: center.x + x * half(frame.width), y: center.y + y * half(frame.height) }, center, angle)
-  // The line around a sticker that fills the canvas lies a little outside. Half a unit is for rounding.
-  const beyond = distance + 0.5
-  return (
-    point.x >= -beyond && point.x <= canvas.width + beyond && point.y >= -beyond && point.y <= canvas.height + beyond
-  )
+function clampInto({ x, y }: Point, area: Rect): Point {
+  return {
+    x: Math.min(Math.max(x, area.x), area.x + area.width),
+    y: Math.min(Math.max(y, area.y), area.y + area.height),
+  }
+}
+
+/** Where the way between two points first reaches the area, or null if it never does. */
+function entry(from: Point, to: Point, area: Rect): Point | null {
+  let [first, last] = [0, 1]
+  for (const [start, way, min, max] of [
+    [from.x, to.x - from.x, area.x, area.x + area.width],
+    [from.y, to.y - from.y, area.y, area.y + area.height],
+  ] as const) {
+    if (Math.abs(way) < 1e-9) {
+      if (start < min || start > max) return null
+      continue
+    }
+    const [a, b] = [(min - start) / way, (max - start) / way]
+    first = Math.max(first, Math.min(a, b))
+    last = Math.min(last, Math.max(a, b))
+  }
+  return first <= last ? { x: from.x + (to.x - from.x) * first, y: from.y + (to.y - from.y) * first } : null
+}
+
+/** Pushes points that are too close away from each other. `corners` decide the direction if two are equal. */
+function keepApart(points: Point[], corners: Point[], apart: number, area: Rect): Point[] {
+  const result = [...points]
+  for (let round = 0; round < 200; round++) {
+    let moved = false
+    for (let a = 0; a < result.length; a++) {
+      for (let b = a + 1; b < result.length; b++) {
+        let way = { x: result[b]!.x - result[a]!.x, y: result[b]!.y - result[a]!.y }
+        const distance = Math.hypot(way.x, way.y)
+        if (distance >= apart - 1e-6) continue
+        if (distance < apart / 100) way = { x: corners[b]!.x - corners[a]!.x, y: corners[b]!.y - corners[a]!.y }
+        const length = Math.hypot(way.x, way.y)
+        // A little more than needed, so that this ends after a few rounds
+        const push = ((apart - distance) / 2 + apart / 100) / length
+        result[a] = clampInto({ x: result[a]!.x - way.x * push, y: result[a]!.y - way.y * push }, area)
+        result[b] = clampInto({ x: result[b]!.x + way.x * push, y: result[b]!.y + way.y * push }, area)
+        moved = true
+      }
+    }
+    if (!moved) break
+  }
+  return result
 }
 
 /**
- * The corner of each button. If a corner is outside the canvas, its button moves to a free one. Only
- * deleting and turning are always there: without a free corner, they stay outside.
- * `outline` is in the units of the canvas.
+ * The middle of each button. If its corner is outside the canvas, a button stays where the line around the
+ * sticker meets the edge of the canvas, or in the corner of the canvas. So every button can always be used.
  */
-export function buttonCorners(
-  buttons: readonly CornerButton[],
-  place: Place,
+export function buttonPoints<Button extends CornerButton>(
+  buttons: readonly Button[],
+  { frame, angle }: Place,
   canvas: Size,
-  outline: Outline,
-): Partial<Record<CornerButton, Corner>> {
-  const corners: Partial<Record<CornerButton, Corner>> = {}
-  const taken = new Set<Corner>()
-  for (const button of Object.keys(WISHES) as CornerButton[]) {
-    if (!buttons.includes(button)) continue
-    const free = WISHES[button].filter((corner) => !taken.has(corner))
-    const isNeeded = button === 'delete' || button === 'turn'
-    const corner = free.find((wish) => isReachable(wish, place, canvas, outline)) ?? (isNeeded ? free[0] : undefined)
-    if (!corner) continue
-    corners[button] = corner
-    taken.add(corner)
-  }
-  return corners
+  { distance, minSide, inset, apart }: Outline,
+): Record<Button, Point> {
+  const area = { x: inset, y: inset, width: canvas.width - 2 * inset, height: canvas.height - 2 * inset }
+  const center = centerOf(frame)
+  const half = (side: number) => Math.max(side / 2 + distance, minSide / 2)
+  const corner = (x: number, y: number) =>
+    turn({ x: center.x + x * half(frame.width), y: center.y + y * half(frame.height) }, center, angle)
+
+  const corners = buttons.map((button) => {
+    const [x, y] = CORNERS[button]
+    return corner(x, y)
+  })
+  const visible = buttons.map((button, index) => {
+    const [x, y] = CORNERS[button]
+    const own = corners[index]!
+    const meeting = [corner(-x, y), corner(x, -y)].flatMap((next) => entry(own, next, area) ?? [])
+    const far = (point: Point) => Math.hypot(point.x - own.x, point.y - own.y)
+    return meeting.sort((a, b) => far(a) - far(b))[0] ?? clampInto(own, area)
+  })
+  const points = keepApart(visible, corners, apart, area)
+  return Object.fromEntries(buttons.map((button, index) => [button, points[index]!])) as Record<Button, Point>
 }

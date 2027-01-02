@@ -42,13 +42,6 @@ export function turn(point: Point, around: Point, degrees: number): Point {
   return { x: around.x + x * cos - y * sin, y: around.y + x * sin + y * cos }
 }
 
-/** The size of the upright box around a turned frame */
-export function turnedSize({ width, height }: Size, degrees: number): Size {
-  const radians = (degrees * Math.PI) / 180
-  const [sin, cos] = [Math.abs(Math.sin(radians)), Math.abs(Math.cos(radians))]
-  return { width: width * cos + height * sin, height: width * sin + height * cos }
-}
-
 export function contains({ frame, angle }: Place, point: Point): boolean {
   const { x, y } = turn(point, centerOf(frame), -angle)
   return x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height

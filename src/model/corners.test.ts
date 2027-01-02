@@ -1,56 +1,56 @@
 import { expect, test } from 'vitest'
-import { type CornerButton, buttonCorners } from './corners'
+import { canvasSize, SHAPE_IDS } from './canvas'
+import { buttonPoints, type CornerButton, type Outline } from './corners'
 import type { Place } from './polaroids'
 
 const canvas = { width: 2400, height: 3000 }
-const outline = { distance: 40, minSide: 370 }
+const outline: Outline = { distance: 40, minSide: 370, inset: 30, apart: 300 }
 const ALL: CornerButton[] = ['copy', 'delete', 'edit', 'turn']
 
-function place(x: number, y: number, { width = 600, height = 400, angle = 0 } = {}): Place {
+function place(x: number, y: number, { width = 800, height = 600, angle = 0 } = {}): Place {
   const frame = { x: x - width / 2, y: y - height / 2, width, height }
   return { frame, photo: frame, angle }
 }
-const corners = (at: Place, buttons = ALL) => buttonCorners(buttons, at, canvas, outline)
+const points = (at: Place, buttons = ALL) => buttonPoints(buttons, at, canvas, outline)
 
-test('in the middle of the canvas, every button has its own corner', () => {
-  const wanted = { delete: 'top-right', turn: 'bottom-right', edit: 'bottom-left', copy: 'top-left' }
-  expect(corners(place(1200, 1500))).toEqual(wanted)
-  expect(corners(place(1200, 1500, { angle: 30 }))).toEqual(wanted)
-  expect(corners(place(1200, 1500), ['turn'])).toEqual({ turn: 'bottom-right' })
-  expect(corners(place(1200, 1500), ['turn', 'delete', 'copy'])).toEqual({
-    delete: 'top-right',
-    turn: 'bottom-right',
-    copy: 'top-left',
+test('inside the canvas, every button is on its own corner', () => {
+  expect(points(place(1200, 1500))).toEqual({
+    copy: { x: 760, y: 1160 },
+    delete: { x: 1640, y: 1160 },
+    edit: { x: 760, y: 1840 },
+    turn: { x: 1640, y: 1840 },
   })
+  expect(Object.keys(points(place(1200, 1500), ['turn']))).toEqual(['turn'])
 })
 
-test('delete and turn choose first, and copy is hidden before the pencil', () => {
-  // Only the left corners are on the canvas.
-  expect(corners(place(2300, 1500))).toEqual({ delete: 'top-left', turn: 'bottom-left' })
-  // Three corners: only the top right one of the turned text is outside.
-  const three = corners(place(2250, 1500, { width: 400, height: 400, angle: 45 }))
-  expect(three).toEqual({ delete: 'top-left', turn: 'bottom-right', edit: 'bottom-left' })
-  // The same for a sticker, which has no pencil. So there is a place for copy.
-  expect(corners(place(2250, 1500, { width: 400, height: 400, angle: 45 }), ['copy', 'delete', 'turn'])).toEqual({
-    delete: 'top-left',
-    turn: 'bottom-right',
-    copy: 'bottom-left',
+test('over the edge, a button stays where the line meets the edge', () => {
+  expect(points(place(2300, 1500))).toEqual({
+    copy: { x: 1860, y: 1160 },
+    delete: { x: 2370, y: 1160 },
+    edit: { x: 1860, y: 1840 },
+    turn: { x: 2370, y: 1840 },
   })
-  // Without a free corner, only the two that are always needed stay.
-  expect(Object.keys(corners(place(1200, 1500, { width: 5000, height: 5000 }))).sort()).toEqual(['delete', 'turn'])
+  // In the corner of the canvas, the fourth button stays in that corner.
+  const { copy, delete: remove, edit, turn } = points(place(2300, 2900))
+  expect(copy).toEqual({ x: 1860, y: 2560 })
+  expect(remove).toEqual({ x: 2370, y: 2560 })
+  expect(edit).toEqual({ x: 1860, y: 2970 })
+  expect(turn).toEqual({ x: 2370, y: 2970 })
 })
 
-test('two buttons never share a corner, wherever a sticker or a text is', () => {
-  for (let round = 0; round < 2000; round++) {
-    const size = { width: 30 + Math.random() * 3000, height: 30 + Math.random() * 3000, angle: Math.random() * 360 }
-    const found = Object.values(corners(place(Math.random() * 2400, Math.random() * 3000, size)))
-    expect(new Set(found).size).toBe(found.length)
-    expect(found.length).toBeGreaterThanOrEqual(2)
+test('wherever something lies, all buttons are on the canvas and never cover each other', () => {
+  for (let round = 0; round < 20_000; round++) {
+    const size = canvasSize(SHAPE_IDS[round % SHAPE_IDS.length]!)
+    const edge = (side: number) => (Math.random() < 0.3 ? Math.round(Math.random()) * side : Math.random() * side)
+    const angle = Math.random() < 0.3 ? 90 * Math.floor(Math.random() * 4) : Math.random() * 360
+    const long = () => 20 + Math.random() ** 2 * 5000
+    const at = place(edge(size.width), edge(size.height), { width: long(), height: long(), angle })
+    const found = Object.values(buttonPoints(ALL, at, size, outline))
+    expect(found).toHaveLength(4)
+    for (const [index, a] of found.entries()) {
+      const where = JSON.stringify({ at, size, found })
+      expect(Math.min(a.x, a.y, size.width - a.x, size.height - a.y), where).toBeGreaterThanOrEqual(30 - 1e-6)
+      for (const b of found.slice(index + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y), where).toBeGreaterThan(299)
+    }
   }
-})
-
-test('the buttons of a small text are further away from it, so they also leave the canvas earlier', () => {
-  const small = { width: 60, height: 60 }
-  expect(corners(place(1200, 100, small))).toEqual({ delete: 'bottom-left', turn: 'bottom-right' })
-  expect(Object.keys(corners(place(1200, 200, small)))).toHaveLength(4)
 })

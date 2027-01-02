@@ -47,7 +47,7 @@ A grid is a tree: rows that contain columns, or columns that contain rows, each 
 
 ## 2. Look
 
-`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour. `docs/pattern-fit.png` shows the hearts between the photos, `docs/copy-and-edit.png` the buttons of stickers and texts.
+`docs/design-v2.png` shows the editor. `docs/design.png` shows everything else. If a picture and this text differ, the text counts. The pink dots in `docs/design-v2.png` are only an example, white stays the start colour. `docs/pattern-fit.png` shows the hearts between the photos, `docs/copy-and-edit.png` the buttons of stickers and texts. Delete has a trash can now instead of the X.
 
 - One warm grey in five shades separates the areas: `#f1f0ee`, `#e5e4e0`, `#d8d5d0`, `#c7c4bc`, `#b5b0a6`. No borders and no shadows between areas.
 - Text and main buttons: `#1f1d19`. Text on main buttons: `#ffffff`.
@@ -173,11 +173,13 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
   - Pictures of own stickers in this list stay stored, even if their collage is deleted. They are deleted when they leave the list and no collage uses them.
 - **Dragging:** a cut-out dragged from the Photos app and dropped on the collage becomes a sticker at that place, in every mode. It uses the same code as Paste.
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button and a copy button.
-- **Copy:** makes a second one with the same size, angle and look, right next to the first one, on the side with more space. Its centre stays on the canvas. The new one is selected and lies at the front. One copy is one undo step. Texts have the same button, Polaroids do not.
+- **Copy:** makes a second one with the same size, angle and look, a little to the bottom right of the first one, like several stickers that are added one after another. If that place is taken, the next one is used, and where the canvas ends, a place to the top left. Its centre stays on the canvas. The new one is selected and lies at the front. One copy is one undo step. Texts have the same button, Polaroids do not.
 - **Corners of the buttons,** for stickers and texts: delete top right, turn bottom right, copy top left and, only for texts, the pencil bottom left.
   - All look the same and have names for screen readers. While something is moved, only the turn handle is visible.
   - No two buttons cover each other, and their touch areas do not overlap.
-  - If a corner is outside the canvas, its button moves to a free corner. Delete and turn choose first, then the pencil, then copy. If there is no space for all of them, copy is hidden first, then the pencil.
+  - Delete has a trash can as its icon. An X could also mean "deselect".
+  - Every button belongs to its corner and never changes to another one. If the corner is outside the canvas, the button stays where the line around the sticker meets the edge of the canvas. If that is not possible either, it stays in the corner of the canvas. So all buttons can always be used. This is the same for the turn handle of Polaroids.
+  - If two buttons come too close, they move apart.
 
 ### 3.8 Borders, colour and pattern
 
@@ -206,11 +208,11 @@ For the whole collage, in Frames mode:
 
 | Pattern | Size in units |
 |---|---|
-| Dots | Tile 18, circle radius 3.5 in the middle |
+| Dots | Distance about 18, circle radius 3.5. One line goes exactly through the middle, upright and level, and the outer lines are 7.3 from all four sides, in the middle of a border of 2 percent |
 | Stripes | 45 degrees, each stripe 8 wide |
-| Checks | Tile 20, a vertical and a horizontal band of 10, each with 50 percent opacity |
+| Checks | Tile about 10, a vertical and a horizontal band of about 5, each with 50 percent opacity. All four sides start with a whole band, and one band lies exactly in the middle. So a border of 2 percent shows three checks |
 | Squared paper | Tile 14, lines 1.2 wide |
-| Scales | Tile 22, half circles with radius 11, every second row shifted by half a tile, lines 2 wide |
+| Scales | Tile 22, half circles with radius 11, every second row shifted by half a tile, lines 2 wide. The point between two scales lies exactly in the middle of the canvas |
 | Confetti | Tile 32, two small circles and two small tilted bars |
 | Hearts and Stars | Only behind Polaroids and in the menu: tile 24, one shape about 10 wide in the middle |
 

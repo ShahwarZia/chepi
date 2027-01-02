@@ -297,7 +297,7 @@ export function moveStickerIn(collage: Collage, id: string, gesture: FrameGestur
 }
 
 export function copyStickerIn(collage: Collage, id: string, copyId: string): Collage {
-  return withStickers(collage, copySticker(collage.stickers, id, copyId, canvasSize(collage.shape)))
+  return withStickers(collage, copySticker(collage.stickers, id, copyId))
 }
 
 export function removeSticker(collage: Collage, id: string): Collage {

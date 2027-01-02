@@ -123,62 +123,41 @@ test('a dropped sticker lies where it was dropped', () => {
   expect(sticker).toMatchObject({ centerX: 0.1, centerY: 0.9 })
 })
 
-const copyOf = (collage: Collage, id: string, copyId: string) => {
-  const copied = copyStickerIn(collage, id, copyId)
-  return { copied, place: stickerPlaces(copied).at(-1)!, sticker: copied.stickers.at(-1)! }
-}
-
-test('a copy has the same look and lies at the front, right next to the first one', () => {
+test('a copy has the same look and lies at the front, a little to the bottom right', () => {
   const turned = moveStickerIn(two, 'a', { ...still, to: { x: 700, y: 1000 }, scale: 0.7, angle: 20 })
   const first = turned.stickers.find(({ id }) => id === 'a')!
-  const { copied, sticker } = copyOf(turned, 'a', 'copy')
-  expect(sticker).toEqual({ ...first, id: 'copy', centerX: sticker.centerX })
-  // More space is on the right.
-  expect(sticker.centerX).toBeGreaterThan(first.centerX)
-  expect(order(copied).slice(0, 2)).toEqual(order(turned))
+  const copied = copyStickerIn(turned, 'a', 'copy')
+  const { centerX, centerY, ...rest } = copied.stickers.at(-1)!
+  expect(first).toMatchObject({ ...rest, id: 'a' })
+  expect([centerX - first.centerX, centerY - first.centerY]).toEqual([expect.closeTo(0.05, 9), expect.closeTo(0.05, 9)])
+  expect(order(copied)).toEqual([...order(turned), 'copy'])
   expect(copyStickerIn(turned, 'unknown', 'copy')).toBe(turned)
-
-  const right = moveStickerIn(turned, 'a', { ...still, to: { x: 2100, y: 1500 } })
-  expect(copyOf(right, 'a', 'copy').sticker.centerX).toBeLessThan(
-    right.stickers.find(({ id }) => id === 'a')!.centerX,
-  )
 })
 
-test('copies of copies never cover each other and stay on the canvas', () => {
-  let collage = moveStickerIn(addStickerTo(empty, '0', heart), '0', { ...still, scale: 0.6 })
-  for (let copy = 1; copy < 12; copy++) collage = copyStickerIn(collage, String(copy - 1), String(copy))
-  const places = stickerPlaces(collage)
-  for (const [index, { frame }] of places.entries()) {
-    expect(frame.x).toBeGreaterThanOrEqual(0)
-    expect(frame.y).toBeGreaterThanOrEqual(0)
-    expect(frame.x + frame.width).toBeLessThanOrEqual(2400)
-    expect(frame.y + frame.height).toBeLessThanOrEqual(3000)
-    for (const { frame: other } of places.slice(index + 1)) {
-      const apart = Math.max(Math.abs(frame.x - other.x), Math.abs(frame.y - other.y))
-      expect(apart).toBeGreaterThan(frame.width)
-    }
+test('copying has the same places as adding the same sticker again', () => {
+  let added = addStickerTo(empty, '0', heart)
+  let copied = added
+  for (let next = 1; next < 6; next++) {
+    added = addStickerTo(added, String(next), heart)
+    // Always the first one, or always the last one: both find the next free place.
+    copied = copyStickerIn(copied, next % 2 ? '0' : String(next - 1), String(next))
+  }
+  for (const [index, { frame }] of stickerPlaces(added).entries()) {
+    expect(stickerPlaces(copied)[index]!.frame.x).toBeCloseTo(frame.x, 6)
+    expect(stickerPlaces(copied)[index]!.frame.y).toBeCloseTo(frame.y, 6)
   }
 })
 
-test('a wide one is copied below, and the centre of a copy is always on the canvas', () => {
-  const wide = moveStickerIn(addStickerTo(empty, 'a', cutOut), 'a', { ...still, to: { x: 1200, y: 1000 }, scale: 1.8 })
-  const { sticker, place } = copyOf(wide, 'a', 'copy')
-  expect(sticker.centerX).toBe(wide.stickers[0]!.centerX)
-  expect(place.frame.y).toBeGreaterThan(stickerPlaces(wide)[0]!.frame.y + place.frame.height)
-
-  for (let round = 0; round < 300; round++) {
-    const shaped = setShape(two, SHAPE_IDS[round % SHAPE_IDS.length]!)
-    const to = { x: random(0, 2400), y: random(0, 3000) }
-    const moved = moveStickerIn(shaped, 'b', { from: middle, to, scale: random(0.1, 4), angle: random(-180, 180) })
-    let current = moved
-    for (let copy = 0; copy < 3; copy++) {
-      const before = current.stickers
-      current = copyStickerIn(current, before.at(-1)!.id, `copy-${copy}`)
+test('copies stay on the canvas and never lie exactly on each other', () => {
+  for (let round = 0; round < 200; round++) {
+    let current = moveStickerIn(two, 'b', { ...still, to: { x: random(0, 2400), y: random(0, 3000) } })
+    for (let copy = 0; copy < 6; copy++) {
+      const { centerX: x, centerY: y } = current.stickers.at(-1)!
+      current = copyStickerIn(current, current.stickers.at(-1)!.id, `copy-${copy}`)
       const { centerX, centerY } = current.stickers.at(-1)!
       expect(Math.min(centerX, centerY)).toBeGreaterThanOrEqual(0)
       expect(Math.max(centerX, centerY)).toBeLessThanOrEqual(1)
-      const original = before.at(-1)!
-      expect(Math.hypot(centerX - original.centerX, centerY - original.centerY)).toBeGreaterThan(0.01)
+      expect(Math.hypot(centerX - x, centerY - y)).toBeGreaterThan(0.05)
     }
   }
 })
