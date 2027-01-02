@@ -36,12 +36,12 @@
         {{ t('editor.label') }}
       </button>
     </div>
-    <GroupRow v-model="group" :label="t('editor.textGroups')" :groups />
+    <GroupRow v-model="editor.textGroup" :label="t('editor.textGroups')" :groups />
   </template>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FONT_IDS } from '../model/text'
 import { FONTS } from '../text/fonts'
@@ -59,7 +59,7 @@ const ALIGNS = [
 const { t } = useI18n()
 const editor = useEditorStore()
 const text = computed(() => editor.selectedText)
-const group = ref<'font' | 'color' | 'style'>('font')
+const group = computed(() => editor.textGroup)
 const groups = [
   { id: 'font', name: t('editor.font') },
   { id: 'color', name: t('editor.colour') },

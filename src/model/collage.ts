@@ -15,7 +15,7 @@ import {
   type Polaroids,
   turn,
 } from './polaroids'
-import { addSticker, isText, moveSticker, putText, type Sticker, type StickerPicture, type TextSticker, stickerPlace, stickerToFront } from './stickers'
+import { addSticker, copySticker, isText, moveSticker, putText, type Sticker, type StickerPicture, type TextSticker, stickerPlace, stickerToFront } from './stickers'
 
 export const MAX_PHOTOS = 9
 
@@ -294,6 +294,10 @@ export function bringStickerToFront(collage: Collage, id: string): Collage {
 
 export function moveStickerIn(collage: Collage, id: string, gesture: FrameGesture): Collage {
   return withStickers(collage, moveSticker(collage.stickers, id, canvasSize(collage.shape), gesture))
+}
+
+export function copyStickerIn(collage: Collage, id: string, copyId: string): Collage {
+  return withStickers(collage, copySticker(collage.stickers, id, copyId, canvasSize(collage.shape)))
 }
 
 export function removeSticker(collage: Collage, id: string): Collage {

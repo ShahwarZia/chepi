@@ -144,6 +144,6 @@ function turned({ frame, angle }: Place): string {
 }
 
 .empty {
-  fill: var(--grey-3);
+  fill: var(--empty, var(--grey-3));
 }
 </style>

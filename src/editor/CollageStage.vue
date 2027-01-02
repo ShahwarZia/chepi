@@ -2,7 +2,26 @@
   <div class="stage" v-on="gestures.on" @drop="drop" @click="editor.select(null)" @click.capture="gestures.clickCapture">
     <CanvasFrame :shape="collage.shape" class="space">
       <CollageView :collage :url="editor.photoUrl" />
-      <template v-if="movesStickers && editor.selectedWaiting === null">
+      <template v-if="!movesStickers || editor.selectedWaiting !== null">
+        <template v-for="({ photo, frameStyle, photoStyle }, slot) in places" :key="slot">
+          <div v-if="!photo && editor.loadingSlots.has(slot)" class="slot" :style="frameStyle">
+            <span class="photo loading" :style="photoStyle" />
+          </div>
+          <button
+            v-else-if="!photo || editor.mode === 'pictures' || editor.selectedWaiting !== null || canMovePolaroids"
+            class="slot"
+            :style="frameStyle"
+            :aria-label="photo ? t('editor.photo', { number: slot + 1 }) : t('editor.addPhoto')"
+            :aria-pressed="photo ? slot === editor.selectedSlot || slot === editor.selectedFrame : undefined"
+            @click.stop="tap(slot)"
+          >
+            <span class="photo" :class="{ selected: slot === editor.selectedSlot }" :style="photoStyle">
+              <AppIcon v-if="!photo" name="plus" :size="28" />
+            </span>
+          </button>
+        </template>
+      </template>
+      <template v-if="canTapStickers">
         <button
           v-for="{ id, label, style } in stickers"
           :key="id"
@@ -13,29 +32,13 @@
           @click.stop="editor.tapSticker(id)"
         />
       </template>
-      <template v-else v-for="({ photo, frameStyle, photoStyle }, slot) in places" :key="slot">
-        <div v-if="!photo && editor.loadingSlots.has(slot)" class="slot" :style="frameStyle">
-          <span class="photo loading" :style="photoStyle" />
-        </div>
-        <button
-          v-else-if="!photo || editor.mode === 'pictures' || editor.selectedWaiting !== null || canMovePolaroids"
-          class="slot"
-          :style="frameStyle"
-          :aria-label="photo ? t('editor.photo', { number: slot + 1 }) : t('editor.addPhoto')"
-          :aria-pressed="photo ? slot === editor.selectedSlot || slot === editor.selectedFrame : undefined"
-          @click.stop="tap(slot)"
-        >
-          <span class="photo" :class="{ selected: slot === editor.selectedSlot }" :style="photoStyle">
-            <AppIcon v-if="!photo" name="plus" :size="28" />
-          </span>
-        </button>
-      </template>
       <GridLines v-if="canMoveLines" :collage />
       <SelectionFrame
         v-if="selectedPolaroid"
         v-bind="selectedPolaroid"
         :shape="collage.shape"
         :area="area.frame"
+        :unit
         @move="editor.selectedFrame !== null && editor.movePolaroid(editor.selectedFrame, $event)"
       />
       <SelectionFrame
@@ -43,10 +46,11 @@
         v-bind="selectedSticker"
         :shape="collage.shape"
         :area="area.frame"
+        :unit
         light
-        :delete-label="editor.mode === 'text' ? t('editor.deleteText') : t('editor.deleteSticker')"
+        :buttons
         @move="editor.selectedSticker !== null && editor.moveSticker(editor.selectedSticker, $event)"
-        @delete="editor.removeSelectedSticker"
+        @press="press"
       />
       <div ref="frame" class="measure" />
     </CanvasFrame>
@@ -55,12 +59,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { canvasSize, type Rect } from '../model/canvas'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, slotAt, stickerAt, stickerPlaces } from '../model/collage'
 import type { Place } from '../model/polaroids'
-import { isText, type Sticker } from '../model/stickers'
+import type { Sticker } from '../model/stickers'
 import PhotoInput from '../photos/PhotoInput.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import CanvasFrame from '../ui/CanvasFrame.vue'
@@ -119,6 +123,8 @@ const selectedPolaroid = computed(() => {
 
 /** Text mode moves the texts, Stickers mode all others. */
 const movesStickers = computed(() => editor.mode === 'stickers' || editor.mode === 'text')
+/** In every mode, unless the next tap has to choose a photo. */
+const canTapStickers = computed(() => editor.selectedWaiting === null && !editor.swapping)
 
 function labelOf({ picture }: Sticker): string {
   if (picture.kind === 'text') return picture.text
@@ -127,10 +133,9 @@ function labelOf({ picture }: Sticker): string {
 
 const stickers = computed(() => {
   const all = stickerPlaces(collage)
-  return collage.stickers.flatMap((sticker, index) => {
-    if (isText(sticker) !== (editor.mode === 'text')) return []
+  return collage.stickers.map((sticker, index) => {
     const place = all[index]!
-    return [{ id: sticker.id, label: labelOf(sticker), place, style: { ...onCanvas(place), zIndex: index } }]
+    return { id: sticker.id, label: labelOf(sticker), place, style: { ...onCanvas(place), zIndex: 100 + index } }
   })
 })
 const selectedSticker = computed(() => {
@@ -138,7 +143,31 @@ const selectedSticker = computed(() => {
   return found ? { place: found.place, css: found.style } : null
 })
 
+const buttons = computed(() =>
+  editor.mode === 'text'
+    ? [
+        { button: 'copy' as const, label: t('editor.copyText') },
+        { button: 'delete' as const, label: t('editor.deleteText') },
+        { button: 'edit' as const, label: t('editor.editText') },
+      ]
+    : [
+        { button: 'copy' as const, label: t('editor.copySticker') },
+        { button: 'delete' as const, label: t('editor.deleteSticker') },
+      ],
+)
+
+function press(button: 'delete' | 'edit' | 'copy') {
+  if (button === 'delete') editor.removeSelectedSticker()
+  else if (button === 'copy') editor.copySelectedSticker()
+  else editor.startWriting(editor.selectedSticker)
+}
+
 const frame = useTemplateRef('frame')
+/** The space of the collage can change, for example when the strip for waiting photos appears. */
+const unit = ref(1)
+const sizes = new ResizeObserver(() => (unit.value = unitsPerPixel(frame.value?.getBoundingClientRect(), collage.shape)))
+onMounted(() => frame.value && sizes.observe(frame.value))
+onUnmounted(() => sizes.disconnect())
 const area = { frame: () => frame.value?.getBoundingClientRect(), collage: () => collage }
 
 const photoGestures = useFingers<number>({

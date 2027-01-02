@@ -22,6 +22,7 @@ export function useLineDrag({ frame, collage, enabled }: Options) {
   const editor = useEditorStore()
   let drag: Drag | null = null
   let suppressClick = false
+  let down: Point = { x: 0, y: 0 }
 
   function nearestLine(finger: Point) {
     const box = frame()
@@ -45,7 +46,7 @@ export function useLineDrag({ frame, collage, enabled }: Options) {
     drag = null
     suppressClick = false
     if (!enabled()) return
-    const start = { x: event.clientX, y: event.clientY }
+    const start = (down = { x: event.clientX, y: event.clientY })
     const found = nearestLine(start)
     if (!found) return
     const { upright, position } = found.segment
@@ -53,6 +54,8 @@ export function useLineDrag({ frame, collage, enabled }: Options) {
   }
 
   function pointermove(event: PointerEvent) {
+    // A drag beside the lines is no tap on the sticker below it.
+    if (event.buttons > 0 && Math.hypot(event.clientX - down.x, event.clientY - down.y) >= TAP_DISTANCE) suppressClick = true
     if (drag?.pointer !== event.pointerId) return
     const moved = drag.upright ? event.clientX - drag.start.x : event.clientY - drag.start.y
     if (!drag.moving) {

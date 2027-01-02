@@ -60,22 +60,23 @@ export function useFingers<Id extends number | string>({ frame, collage, enabled
   function pointermove(event: PointerEvent) {
     if (!fingers.has(event.pointerId)) return
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (target === null) return
     const now = measure()
     if (!moving) {
       const moved = Math.hypot(now.middle.x - start.middle.x, now.middle.y - start.middle.y)
       // How far a finger has gone around the middle, for fingers that only turn
       const turned = (Math.abs(normalAngle(now.angle - start.angle)) * Math.PI * start.distance) / 360
       if (Math.max(moved, turned, Math.abs(now.distance - start.distance)) < TAP_DISTANCE) return
-      moving = true
+      // Also if there is nothing to move: a drag is never a tap on the sticker below it.
       suppressClick = true
+      if (target === null) return
+      moving = true
       begin(target)
       // Keeps a mouse connected when it leaves the collage. Fingers always stay connected.
       if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(event.pointerId)
       restart()
       return
     }
-    move(target, {
+    if (target !== null) move(target, {
       from: toCanvas(start.middle),
       to: toCanvas(now.middle),
       scale: start.distance > 0 ? now.distance / start.distance : 1,

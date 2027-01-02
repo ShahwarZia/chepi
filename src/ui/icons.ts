@@ -10,6 +10,8 @@ export const ICONS = {
   swap: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>',
   remove: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  copy: '<path d="M15.5 5.5v-1a1 1 0 0 0-1-1h-10a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/><rect x="9" y="9" width="11.5" height="11.5" rx="1"/>',
+  pencil: '<path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
   alignLeft: '<path d="M5 7h14M5 12h9M5 17h12"/>',
