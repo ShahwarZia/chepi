@@ -57,7 +57,7 @@ const placed = (page) =>
 /** The touch areas: their middle, and which ones can really be touched there. */
 const handles = (page) =>
   page.locator('.selection .handle').evaluateAll((all) =>
-    all.map((one) => {
+    all.filter((one) => getComputedStyle(one).visibility === 'visible').map((one) => {
       const { x, y, width, height } = one.getBoundingClientRect()
       const middle = { x: x + width / 2, y: y + height / 2 }
       const touched = document.elementFromPoint(middle.x, middle.y)
@@ -181,9 +181,20 @@ test('the buttons are hidden while something moves, and Polaroids have none', as
   const point = (by) => [{ id: 0, x: x + by, y }]
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(0) })
   for (const by of [5, 10, 20]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(by) })
+  await expect.poll(async () => (await handles(page)).map(({ name }) => name)).toEqual([])
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(async () => (await handles(page)).length).toBe(3)
+
+  // While it is held, the turn handle is the only one.
+  const turn = await middleOf(page.locator('.handle.turn'))
+  const turned = (by) => [{ id: 0, x: turn[0], y: turn[1] + by }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: turned(0) })
+  for (const by of [5, 10, 20]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: turned(by) })
   await expect.poll(async () => (await handles(page)).map(({ name }) => name)).toEqual(['turn'])
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect.poll(async () => (await handles(page)).length).toBe(3)
+  // The line around the sticker lies below the buttons.
+  expect(await page.locator('.selection .line').evaluate((line) => getComputedStyle(line).zIndex)).toBe('auto')
 
   await page.waitForTimeout(300)
   await button('Frames').tap()

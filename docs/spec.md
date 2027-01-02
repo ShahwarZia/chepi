@@ -175,10 +175,11 @@ Groups **Layout, Shape, Borders, Colour, Pattern**. Lines and Polaroids can alwa
 - Same gestures as Polaroids. Stickers are always above the photos. A selected sticker shows a delete button and a copy button.
 - **Copy:** makes a second one with the same size, angle and look, a little to the bottom right of the first one, like several stickers that are added one after another. If that place is taken, the next one is used, and where the canvas ends, a place to the top left. Its centre stays on the canvas. The new one is selected and lies at the front. One copy is one undo step. Texts have the same button, Polaroids do not.
 - **Corners of the buttons,** for stickers and texts: delete top right, turn bottom right, copy top left and, only for texts, the pencil bottom left.
-  - All look the same and have names for screen readers. While something is moved, only the turn handle is visible.
+  - All look the same and have names for screen readers. While something is moved, all of them are hidden. Only the turn handle stays visible while a finger holds it.
   - No two buttons cover each other, and their touch areas do not overlap.
   - Delete has a trash can as its icon. An X could also mean "deselect".
-  - Every button belongs to its corner and never changes to another one. If the corner is outside the canvas, the button stays where the line around the sticker meets the edge of the canvas. If that is not possible either, it stays in the corner of the canvas. So all buttons can always be used. This is the same for the turn handle of Polaroids.
+  - The turn handle is always at a visible corner of the sticker: bottom right, otherwise bottom left, top right or top left. It changes places with the button there, but never while a finger holds it. Only if no corner is visible, it stays at the edge like the others.
+  - All other buttons keep their corner. If the corner is outside the canvas, the button stays where the line around the sticker meets the edge of the canvas. If that is not possible either, it stays in the corner of the canvas. So all buttons can always be used. This is the same for the turn handle of Polaroids.
   - If two buttons come too close, they move apart.
 
 ### 3.8 Borders, colour and pattern

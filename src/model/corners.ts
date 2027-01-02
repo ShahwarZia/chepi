@@ -2,9 +2,11 @@ import type { Rect, Size } from './canvas'
 import type { Point } from './placement'
 import { centerOf, type Place, turn } from './polaroids'
 
-/** Each button belongs to one corner and never changes it. As directions from the centre of the frame. */
+/** The corner that each button belongs to, as directions from the centre of the frame */
 const CORNERS = { copy: [-1, -1], delete: [1, -1], turn: [1, 1], edit: [-1, 1] } as const
 export type CornerButton = keyof typeof CORNERS
+/** Where turning goes if its own corner is not visible. The others follow in this order. */
+const TURN_WISHES = ['turn', 'edit', 'delete', 'copy'] as const
 
 /** All lengths are in the units of the canvas. */
 export type Outline = {
@@ -67,30 +69,45 @@ function keepApart(points: Point[], corners: Point[], apart: number, area: Rect)
   return result
 }
 
+function cornerOf({ frame, angle }: Place, button: CornerButton, { distance, minSide }: Outline): Point {
+  const center = centerOf(frame)
+  const half = (side: number) => Math.max(side / 2 + distance, minSide / 2)
+  const [x, y] = CORNERS[button]
+  return turn({ x: center.x + x * half(frame.width), y: center.y + y * half(frame.height) }, center, angle)
+}
+
 /**
- * The middle of each button. If its corner is outside the canvas, a button stays where the line around the
+ * The button whose corner the turn handle takes. Turning is easiest to understand at a real corner, so it
+ * goes to one that is visible. Without any, it keeps its own.
+ */
+export function cornerToTurn(place: Place, canvas: Size, outline: Outline): CornerButton {
+  // The line around something that just fits on the canvas is still visible beside it. Half a unit is for rounding.
+  const beyond = outline.distance + 0.5
+  const isVisible = ({ x, y }: Point) =>
+    x >= -beyond && x <= canvas.width + beyond && y >= -beyond && y <= canvas.height + beyond
+  return TURN_WISHES.find((button) => isVisible(cornerOf(place, button, outline))) ?? 'turn'
+}
+
+/**
+ * The middle of each button. The turn handle and the button of the corner `turnAt` change places. If its corner is outside the canvas, a button stays where the line around the
  * sticker meets the edge of the canvas, or in the corner of the canvas. So every button can always be used.
  */
 export function buttonPoints<Button extends CornerButton>(
   buttons: readonly Button[],
-  { frame, angle }: Place,
+  place: Place,
   canvas: Size,
-  { distance, minSide, inset, apart }: Outline,
+  outline: Outline,
+  turnAt = cornerToTurn(place, canvas, outline),
 ): Record<Button, Point> {
+  const { inset, apart } = outline
   const area = { x: inset, y: inset, width: canvas.width - 2 * inset, height: canvas.height - 2 * inset }
-  const center = centerOf(frame)
-  const half = (side: number) => Math.max(side / 2 + distance, minSide / 2)
-  const corner = (x: number, y: number) =>
-    turn({ x: center.x + x * half(frame.width), y: center.y + y * half(frame.height) }, center, angle)
-
-  const corners = buttons.map((button) => {
-    const [x, y] = CORNERS[button]
-    return corner(x, y)
-  })
-  const visible = buttons.map((button, index) => {
-    const [x, y] = CORNERS[button]
+  const places = buttons.map((button) => (button === 'turn' ? turnAt : button === turnAt ? 'turn' : button))
+  const corners = places.map((corner) => cornerOf(place, corner, outline))
+  const visible = places.map((corner, index) => {
     const own = corners[index]!
-    const meeting = [corner(-x, y), corner(x, -y)].flatMap((next) => entry(own, next, area) ?? [])
+    const [x, y] = CORNERS[corner]
+    const neighbours = TURN_WISHES.filter((other) => (CORNERS[other][0] === x) !== (CORNERS[other][1] === y))
+    const meeting = neighbours.flatMap((next) => entry(own, cornerOf(place, next, outline), area) ?? [])
     const far = (point: Point) => Math.hypot(point.x - own.x, point.y - own.y)
     return meeting.sort((a, b) => far(a) - far(b))[0] ?? clampInto(own, area)
   })

@@ -15,6 +15,7 @@
     </template>
     <div
       class="handle turn"
+      :class="{ hidden: editor.isMoving && !holding }"
       aria-hidden="true"
       :style="at(points.turn)"
       @pointerdown.stop="pointerdown"
@@ -29,9 +30,9 @@
 </template>
 
 <script setup lang="ts">
-import { type CSSProperties, computed } from 'vue'
+import { type CSSProperties, computed, ref } from 'vue'
 import { canvasSize, type Shape } from '../model/canvas'
-import { buttonPoints, type CornerButton } from '../model/corners'
+import { buttonPoints, cornerToTurn, type CornerButton } from '../model/corners'
 import type { Point } from '../model/placement'
 import { centerOf, type FrameGesture, type Place } from '../model/polaroids'
 import AppIcon from '../ui/AppIcon.vue'
@@ -69,17 +70,29 @@ const outline = computed(() => (light ? OUTLINE : { ...OUTLINE, distance: 0, min
 const lineStyle = computed(() => ({
   '--distance': `${outline.value.distance}px`,
   '--min-side': `${outline.value.minSide}px`,
+  // The place has the number of the sticker, which would lift the line above the buttons.
+  zIndex: 'auto',
 }))
 
-const points = computed(() => {
+const inUnits = computed(() => {
   const { distance, minSide, inset, apart } = outline.value
-  return buttonPoints(['turn', ...buttons.map(({ button }) => button)], place, canvasSize(shape), {
-    distance: distance * unit,
-    minSide: minSide * unit,
-    inset: inset * unit,
-    apart: apart * unit,
-  })
+  return { distance: distance * unit, minSide: minSide * unit, inset: inset * unit, apart: apart * unit }
 })
+/** A finger holds the turn handle. */
+const holding = ref(false)
+const turnAt = computed<CornerButton>((old) =>
+  // The handle must not jump to another corner under the finger.
+  holding.value && old ? old : cornerToTurn(place, canvasSize(shape), inUnits.value),
+)
+const points = computed(() =>
+  buttonPoints(
+    ['turn', ...buttons.map(({ button }) => button)],
+    place,
+    canvasSize(shape),
+    inUnits.value,
+    turnAt.value,
+  ),
+)
 
 function at({ x, y }: Point): CSSProperties {
   const { width, height } = canvasSize(shape)
@@ -99,6 +112,7 @@ function measure(event: PointerEvent) {
 function pointerdown(event: PointerEvent) {
   if (!event.isPrimary) return
   pointer = event.pointerId
+  holding.value = true
   if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(pointer)
   start = measure(event)
   editor.startGesture()
@@ -113,6 +127,7 @@ function pointermove(event: PointerEvent) {
 function pointerup(event: PointerEvent) {
   if (event.pointerId !== pointer) return
   pointer = null
+  holding.value = false
   editor.endGesture()
 }
 </script>
@@ -165,6 +180,10 @@ function pointerup(event: PointerEvent) {
 
 .turn {
   cursor: grab;
+}
+
+.hidden {
+  visibility: hidden;
 }
 
 .handle::before {
