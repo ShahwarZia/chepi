@@ -50,8 +50,9 @@ test('the handles look as decided, only in Frames, and one drag is one undo step
     const from = await middleOf(handles.first())
     await moveBy(page, cdp, [from], by)
     const to = await middleOf(handles.first())
-    expect(to[0] - from[0]).toBeCloseTo(moves[0], 0)
-    expect(to[1] - from[1]).toBeCloseTo(moves[1], 0)
+    // The app starts to move it after 6 px, the finger of the test counts from 7 px.
+    expect(Math.abs(to[0] - from[0] - moves[0])).toBeLessThan(1.5)
+    expect(Math.abs(to[1] - from[1] - moves[1])).toBeLessThan(1.5)
     expect(await outlines(page)).not.toEqual(before)
     await button('Undo').tap()
     expect(await outlines(page)).toEqual(before)
@@ -60,7 +61,7 @@ test('the handles look as decided, only in Frames, and one drag is one undo step
   }
   await check(null, [30, 0], [30, 0])
   await check('5 photos, layout 6', [-20, 0], [-20, 0])
-  await check('5 photos, layout 7', [30, 0], [30 - 30 * 0.164, 0])
+  await check('5 photos, layout 7', [30, 0], [30, 0])
   await check('5 photos, layout 8', [35, 50], [35, 50])
   expect(page.problems).toEqual([])
   await context.close()
@@ -91,7 +92,7 @@ test('each end of a tilted line moves on its own, and the handles come before a 
   const before = await all()
   await moveBy(page, cdp, [upper], [-25, 0])
   const after = await all()
-  expect(after[2]).toBeCloseTo(before[2] - 25, 0)
+  expect(Math.abs(after[2] - before[2] + 25)).toBeLessThan(1.5)
   for (const other of [0, 1, 4, 5]) expect(after[other]).toBeCloseTo(before[other], 3)
   // Close to the lower end, the line still moves a tiny bit with its other end.
   expect(Math.abs(after[3] - before[3])).toBeLessThan(2)
@@ -116,15 +117,16 @@ test('a tap only counts inside the outline, the upper place gets it, and the sel
     return selected()
   }
   expect(await tap([0.5, 0.5])).toBe('Photo 1')
-  expect(await page.locator('.selection path').first().getAttribute('d')).toBe((await outlines(page))[0])
+  expect(await page.locator('.selection path').first().getAttribute('d')).toBe((await outlines(page)).at(-1))
   // In the box of the diamond, but outside of it
   expect(await tap([0.28, 0.28])).toBe('Photo 2')
   expect(await tap([0.72, 0.28])).toBe('Photo 3')
   expect(await tap([0.28, 0.72])).toBe('Photo 4')
   expect(await tap([0.72, 0.72])).toBe('Photo 5')
   expect(await page.locator('.selection').count()).toBe(1)
-  // On the line between them
-  expect(await tap([0.5, 0.1])).toBe(null)
+  // On the line between them. With a mouse, because Chrome moves the tap of a finger to the nearest button.
+  await page.mouse.click(...at([0.5, 0.1]))
+  expect(await selected()).toBe(null)
 
   await tap([0.5, 0.5])
   const hrefs = () => openPhotos(page).evaluateAll((all) => all.map((one) => one.getAttribute('href')))

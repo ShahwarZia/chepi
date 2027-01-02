@@ -104,7 +104,7 @@ function onCanvas({ frame, angle }: Place) {
 }
 
 /** So much room the plus of an empty place needs around it, in pixels. */
-const SIGN_ROOM = 20
+const SIGN_ROOM = 15
 
 /** What a place needs that is no rectangle: a cut-off button, a line around it, and a plus that is inside it. */
 function outlineParts(outline: Outline, box: Rect, isEmpty: boolean) {
