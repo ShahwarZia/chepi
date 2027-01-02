@@ -114,7 +114,7 @@ test('add, type live, edit, empty and undo a text', async () => {
   await context.close()
 })
 
-test('a long text fits, moves with the fingers, and only in its own mode', async () => {
+test('a long text fits, moves with the fingers, and comes to the front', async () => {
   const { context, page, cdp, button, texts, write } = await openText()
   const canvas = await page.locator('.stage svg').first().boundingBox()
   await write('A long text that somebody writes without any line break')
@@ -135,14 +135,12 @@ test('a long text fits, moves with the fingers, and only in its own mode', async
   expect((await texts())[0].width).toBeGreaterThan(moved.width * 1.2)
 
   await button('Stickers').tap()
-  expect(await button('Hello').count()).toBe(0)
   await button('Party').tap()
   await button('Balloon').tap()
   const order = () =>
     page.locator('.stage .view > svg').first().evaluate((svg) => [...svg.children].slice(-2).map((one) => one.tagName))
   expect(await order()).toEqual(['g', 'image'])
   await button('Text').tap()
-  expect(await button('Balloon').count()).toBe(0)
   await button('Hello').tap()
   expect(await order()).toEqual(['image', 'g'])
   expect(page.problems).toEqual([])

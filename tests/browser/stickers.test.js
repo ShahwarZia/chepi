@@ -94,13 +94,14 @@ test('add, move, resize, delete and undo', async () => {
   await context.close()
 })
 
-test('each mode only moves its own things, and a tap brings a sticker to the front', async () => {
+test('a drag only moves the things of the open mode, and a tap brings a sticker to the front', async () => {
   const { context, page, cdp, button, canvas, stickers } = await openStickers()
   await button('Balloon').tap()
   await button('Love').tap()
   await button('Red heart').tap()
   const middle = [canvas.x + canvas.width / 2, canvas.y + canvas.height / 2]
-  // Beside the heart, still on the balloon
+  // Away from both, so that no button of the heart is in the way. Then beside the heart, still on the balloon.
+  await page.touchscreen.tap(canvas.x + 40, canvas.y + 40)
   await page.touchscreen.tap(middle[0] - 25, middle[1] - 25)
   await expect.poll(async () => (await stickers()).at(-1).href).toContain('balloon')
   const before = await stickers()
@@ -120,6 +121,8 @@ test('each mode only moves its own things, and a tap brings a sticker to the fro
   await touch(page, cdp, [[from, [from[0] - 40, from[1]]]], { hold: 200 })
   expect(await photo()).not.toBe(photoBefore)
   expect(await stickers()).toEqual(before)
+  // Only a tap changes the mode.
+  expect(await button('Pictures').getAttribute('aria-pressed')).toBe('true')
   expect(page.problems).toEqual([])
   await context.close()
 })
