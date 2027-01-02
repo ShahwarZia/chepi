@@ -21,6 +21,20 @@ function steps(length: number, tile: number): number[] {
   return Array.from({ length: Math.ceil(length / tile) + 1 }, (_, index) => index * tile)
 }
 
+/** Positions with even distances of about `tile`. One is exactly in the middle, the outer ones are `margin` from the ends. */
+function evenly(length: number, tile: number, margin: number): number[] {
+  const space = length - 2 * margin
+  const count = 2 * Math.round(space / tile / 2)
+  return Array.from({ length: count + 1 }, (_, index) => round(margin + (index * space) / count))
+}
+
+/** Checks of about 5. One lies exactly in the middle, and both ends start with a whole one. */
+function checks(length: number): { starts: number[]; width: number } {
+  const count = Math.round(length / 2 / 10 - 0.25)
+  const tile = length / 2 / (count + 0.25)
+  return { starts: Array.from({ length: 2 * count + 1 }, (_, index) => round(index * tile)), width: round(tile / 2) }
+}
+
 /** Repeats one drawing over the whole area. */
 function repeat({ width, height }: Size, tile: number, draw: (x: number, y: number) => string): string {
   return steps(height, tile)
@@ -80,7 +94,12 @@ export const filled = (d: string, opacity = 1): PatternPath => ({ d, opacity, li
 const lines = (d: string, lineWidth: number): PatternPath => ({ d, opacity: 1, lineWidth })
 
 const DRAWINGS: Record<Pattern, (area: Size) => PatternPath[]> = {
-  dots: (area) => [filled(repeat(area, 18, (x, y) => circle(x + 9, y + 9, 3.5)))],
+  dots: ({ width, height }) => {
+    // The middle of a border of 2 percent, which every new collage has
+    const margin = SHORT_SIDE * 0.01
+    const columns = evenly(width, 18, margin)
+    return [filled(evenly(height, 18, margin).flatMap((y) => columns.map((x) => circle(x, y, 3.5))).join(''))]
+  },
   stripes: ({ width, height }) => {
     // At 45 degrees, a stripe of 8 and the space of 8 after it are this wide on a level line.
     const tile = 16 * Math.SQRT2
@@ -88,10 +107,14 @@ const DRAWINGS: Record<Pattern, (area: Size) => PatternPath[]> = {
     const long = height + 20
     return [lines(steps(width + long, tile).map((x) => `M${round(x - long)} -10l${long} ${long}`).join(''), 8)]
   },
-  checks: ({ width, height }) => [
-    filled(steps(width, 20).map((x) => `M${x} 0h10v${height}h-10z`).join(''), 0.5),
-    filled(steps(height, 20).map((y) => `M0 ${y}h${width}v10h${-width}z`).join(''), 0.5),
-  ],
+  checks: ({ width, height }) => {
+    const columns = checks(width)
+    const rows = checks(height)
+    return [
+      filled(columns.starts.map((x) => `M${x} 0h${columns.width}v${height}h-${columns.width}z`).join(''), 0.5),
+      filled(rows.starts.map((y) => `M0 ${y}h${width}v${rows.width}h${-width}z`).join(''), 0.5),
+    ]
+  },
   squared: ({ width, height }) => [
     lines(
       steps(width, 14).map((x) => `M${x} 0v${height}`).join('') +
@@ -99,12 +122,12 @@ const DRAWINGS: Record<Pattern, (area: Size) => PatternPath[]> = {
       1.2,
     ),
   ],
-  scales: (area) => [
-    lines(
-      repeat(area, 22, (x, y) => `M${x} ${y}a11 11 0 0 0 22 0M${x - 11} ${y + 11}a11 11 0 0 0 22 0`),
-      2,
-    ),
-  ],
+  scales: ({ width, height }) => {
+    // The point between two scales lies exactly in the middle of the area.
+    const [left, top] = [((width / 2) % 22) - 22, ((height / 2) % 22) - 22]
+    const scale = (x: number, y: number) => `M${round(left + x)} ${round(top + y)}a11 11 0 0 0 22 0`
+    return [lines(repeat({ width: width + 22, height }, 22, (x, y) => scale(x, y) + scale(x - 11, y + 11)), 2)]
+  },
   confetti: (area) => [
     filled(
       repeat(
