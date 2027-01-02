@@ -7,7 +7,7 @@
       :aria-pressed="!collage.style.photo && option === collage.style.pattern"
       @click="editor.changeStyle({ pattern: option })"
     >
-      <CollageBackground :area="TILE" :color="collage.style.color" :pattern="option" />
+      <CollageBackground :area="TILE" :color="collage.style.color" :paths="option ? TILES[option] : []" />
     </button>
     <button
       class="photo"
@@ -26,7 +26,7 @@
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Collage } from '../model/collage'
-import { PATTERNS } from '../model/patterns'
+import { type Pattern, PATTERNS, patternPaths, type PatternPath } from '../model/patterns'
 import PhotoInput from '../photos/PhotoInput.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import CollageBackground from '../ui/CollageBackground.vue'
@@ -34,6 +34,7 @@ import { useEditorStore } from './editor'
 
 /** One unit of a pattern is one pixel here. */
 const TILE = { width: 56, height: 56 }
+const TILES = Object.fromEntries(PATTERNS.map((name) => [name, patternPaths(name, TILE)])) as Record<Pattern, PatternPath[]>
 
 const { collage } = defineProps<{ collage: Collage }>()
 const { t } = useI18n()

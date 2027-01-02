@@ -45,9 +45,12 @@ function bar(x: number, y: number, angle: number): string {
   return polygon(corners.map(([a, b]) => [x + a * cos - b * sin, y + a * sin + b * cos]))
 }
 
-/** 10 wide, with its middle at the point */
-function star(x: number, y: number): string {
-  const outer = 5 / Math.sin((72 * Math.PI) / 180)
+/** The width of hearts and stars in the even pattern */
+const SHAPE_SIZE = 10
+
+/** `size` wide, with its middle at the point */
+function star(x: number, y: number, size = SHAPE_SIZE): string {
+  const outer = size / 2 / Math.sin((72 * Math.PI) / 180)
   return polygon(
     Array.from({ length: 10 }, (_, index) => {
       const radius = index % 2 === 0 ? outer : outer * 0.45
@@ -57,12 +60,23 @@ function star(x: number, y: number): string {
   )
 }
 
-/** 10 wide, with its middle at the point */
-function heart(x: number, y: number): string {
-  return `M${x} ${y + 4.5}c-2 -1.6 -5 -3.6 -5 -6.4a2.6 2.6 0 0 1 5 -1a2.6 2.6 0 0 1 5 1c0 2.8 -3 4.8 -5 6.4z`
+/** `size` wide, with its middle at the point */
+function heart(x: number, y: number, size = SHAPE_SIZE): string {
+  const s = (length: number) => round((length * size) / SHAPE_SIZE)
+  const half = `a${s(2.6)} ${s(2.6)} 0 0 1`
+  return (
+    `M${round(x)} ${round(y + s(4.5))}c${s(-2)} ${s(-1.6)} ${s(-5)} ${s(-3.6)} ${s(-5)} ${s(-6.4)}` +
+    `${half} ${s(5)} ${s(-1)}${half} ${s(5)} ${s(1)}c0 ${s(2.8)} ${s(-3)} ${s(4.8)} ${s(-5)} ${s(6.4)}z`
+  )
 }
 
-const filled = (d: string, opacity = 1): PatternPath => ({ d, opacity, lineWidth: null })
+/** The patterns that are made of single shapes. In a grid, these lie on the borders, see borderShapes.ts. */
+export const SHAPE_DRAWINGS: Partial<Record<Pattern, (x: number, y: number, size?: number) => string>> = {
+  hearts: heart,
+  stars: star,
+}
+
+export const filled = (d: string, opacity = 1): PatternPath => ({ d, opacity, lineWidth: null })
 const lines = (d: string, lineWidth: number): PatternPath => ({ d, opacity: 1, lineWidth })
 
 const DRAWINGS: Record<Pattern, (area: Size) => PatternPath[]> = {

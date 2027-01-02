@@ -30,7 +30,7 @@
       class="background"
       :area
       :color="collage.style.color"
-      :pattern="collage.style.pattern"
+      :paths="paths"
       :photo="collage.style.photo ? url(collage.style.photo.id) : undefined"
     />
   </div>
@@ -39,6 +39,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { canvasSize, type Rect } from '../model/canvas'
+import { backgroundPaths } from '../model/borderShapes'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
 import { patternArea } from '../model/patterns'
 import { visibleRect } from '../model/placement'
@@ -56,11 +57,15 @@ const { collage, url } = defineProps<{
 
 const id = useId()
 const size = computed(() => canvasSize(collage.shape))
-// Only a new shape may give a new area. Otherwise the whole pattern is made again for every move of a finger.
+// Each part on its own: only if one of these changes, the pattern is made again, and not for every move of a finger.
 const shape = computed(() => collage.shape)
-const area = computed(() => patternArea(shape.value))
-const hasBackground = computed(() => collage.style.pattern !== null || collage.style.photo !== null)
+const style = computed(() => collage.style)
 const isFree = computed(() => collage.arrangement.direction === 'free')
+// Hearts and stars follow the lines of a grid, but nothing follows the Polaroids.
+const grid = computed(() => (collage.arrangement.direction === 'free' ? null : collage.arrangement))
+const area = computed(() => patternArea(shape.value))
+const paths = computed(() => backgroundPaths(grid.value, style.value, area.value))
+const hasBackground = computed(() => collage.style.pattern !== null || collage.style.photo !== null)
 
 /**
  * Photos without space between them often meet inside one pixel of the screen. The background would

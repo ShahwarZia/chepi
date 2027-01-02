@@ -1,6 +1,7 @@
 import { canvasSize, type Rect } from '../model/canvas'
+import { backgroundPaths } from '../model/borderShapes'
 import { type Collage, collagePlaces, cornerRadius, drawOrder, stickerPlaces } from '../model/collage'
-import { patternArea, patternPaths, secondColor } from '../model/patterns'
+import { patternArea, secondColor } from '../model/patterns'
 import { placeInMiddle, visibleRect } from '../model/placement'
 import { centerOf, type Place, POLAROID, turn } from '../model/polaroids'
 import type { Sticker } from '../model/stickers'
@@ -56,7 +57,7 @@ async function openSticker(sticker: Sticker, { load, fromPage }: Sources): Promi
   return createImageBitmap(toBlob(png))
 }
 
-async function drawBackground(context: OffscreenCanvasRenderingContext2D, { shape, style }: Collage, { load }: Sources) {
+async function drawBackground(context: OffscreenCanvasRenderingContext2D, { shape, style, arrangement }: Collage, { load }: Sources) {
   const { width, height } = canvasSize(shape)
   context.fillStyle = style.color
   context.fillRect(0, 0, width, height)
@@ -74,7 +75,7 @@ async function drawBackground(context: OffscreenCanvasRenderingContext2D, { shap
     context.save()
     context.scale(width / area.width, height / area.height)
     context.fillStyle = context.strokeStyle = secondColor(style.color)
-    for (const { d, opacity, lineWidth } of patternPaths(style.pattern, area)) {
+    for (const { d, opacity, lineWidth } of backgroundPaths(arrangement.direction === 'free' ? null : arrangement, style, area)) {
       context.globalAlpha = opacity
       context.lineWidth = lineWidth ?? 1
       if (lineWidth === null) context.fill(new Path2D(d))

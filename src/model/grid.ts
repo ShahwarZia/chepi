@@ -60,8 +60,11 @@ export function measureGrid(grid: Grid, spacing: GridSpacing, canvas: Size) {
   const along = inRows ? canvas.height : canvas.width
   return {
     inRows,
+    edge,
     gap,
     min,
+    across,
+    along,
     bands: divide(
       along,
       edge,
