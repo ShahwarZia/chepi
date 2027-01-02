@@ -15,7 +15,7 @@ A free, simple collage app for the phone, without watermarks.
 - **Frames:** change the layout and the shape, move the lines, set the borders, round corners and colour, and put a pattern or a photo behind everything. Polaroids can be moved, resized and turned.
 - **Stickers:** 100 stickers, and your own cut-outs from the Photos app. A copy button makes a second one of the same size.
 - **Text:** in six fonts, in any colour, with or without a label behind it.
-- **Undo and redo** for every change.
+- **Undo and redo** for every change, also after closing the app.
 - **Share** opens the share menu of the phone with the finished picture, a JPEG with 3000 px on the long side.
 - Every collage is kept on the phone and can be changed later.
 

@@ -4,19 +4,19 @@
       <CollageView :collage :url="editor.photoUrl" />
       <template v-if="!movesStickers || editor.selectedWaiting !== null">
         <template v-for="({ photo, frameStyle, photoStyle }, slot) in places" :key="slot">
-          <div v-if="!photo && editor.loadingSlots.has(slot)" class="slot" :style="frameStyle">
+          <div v-if="!photo && editor.loadingSlots.has(slot) && !sortsPolaroids" class="slot" :style="frameStyle">
             <span class="photo loading" :style="photoStyle" />
           </div>
           <button
             v-else-if="!photo || editor.mode === 'pictures' || editor.selectedWaiting !== null || canMovePolaroids"
             class="slot"
             :style="frameStyle"
-            :aria-label="photo ? t('editor.photo', { number: slot + 1 }) : t('editor.addPhoto')"
-            :aria-pressed="photo ? slot === editor.selectedSlot || slot === editor.selectedFrame : undefined"
+            :aria-label="labelOfPlace(slot)"
+            :aria-pressed="photo || sortsPolaroids ? slot === editor.selectedSlot || slot === editor.selectedFrame : undefined"
             @click.stop="tap(slot)"
           >
-            <span class="photo" :class="{ selected: slot === editor.selectedSlot }" :style="photoStyle">
-              <AppIcon v-if="!photo" name="plus" :size="28" />
+            <span class="photo" :class="{ selected: slot === editor.selectedSlot, loading: !photo && editor.loadingSlots.has(slot) }" :style="photoStyle">
+              <AppIcon v-if="!photo && !canMovePolaroids" name="plus" :size="28" />
             </span>
           </button>
         </template>
@@ -115,6 +115,14 @@ const places = computed(() => {
 const isFree = computed(() => collage.arrangement.direction === 'free')
 const canMoveLines = computed(() => editor.mode === 'frames' && !isFree.value)
 const canMovePolaroids = computed(() => editor.mode === 'frames' && isFree.value)
+
+/** A tap selects a Polaroid, also an empty one, unless a waiting photo needs a place. */
+const sortsPolaroids = computed(() => canMovePolaroids.value && editor.selectedWaiting === null)
+
+function labelOfPlace(slot: number): string {
+  if (collage.slots[slot]) return t('editor.photo', { number: slot + 1 })
+  return sortsPolaroids.value ? t('editor.emptyPlace', { number: slot + 1 }) : t('editor.addPhoto')
+}
 
 const selectedPolaroid = computed(() => {
   const place = editor.selectedFrame === null ? undefined : collagePlaces(collage)[editor.selectedFrame]

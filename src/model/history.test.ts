@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addStep, changeAllSteps, changeStepsFrom, redo, startHistory, undo } from './history'
+import { addStep, changeAllSteps, changeStepsFrom, idsWithSteps, redo, startHistory, undo } from './history'
 
 test('every step can be undone and redone', () => {
   let history = startHistory(0)
@@ -47,4 +47,10 @@ test('a later part of a step changes this step and all after it, also undone one
   // The step was undone, and then something else was done.
   const other = addStep(undo(undo(history)), 'x')
   expect(changeStepsFrom(other, 'c', change)).toBe(other)
+})
+
+test('only the 5 collages changed last keep their steps', () => {
+  const collages = [3, 7, 1, 6, 2, 5, 4].map((changedAt) => ({ id: `c${changedAt}`, changedAt }))
+  expect([...idsWithSteps(collages)].sort()).toEqual(['c3', 'c4', 'c5', 'c6', 'c7'])
+  expect(idsWithSteps(collages.slice(0, 2)).size).toBe(2)
 })

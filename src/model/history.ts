@@ -7,6 +7,20 @@ export function startHistory<T>(present: T): History<T> {
   return { past: [], present, future: [] }
 }
 
+/** The steps of so many collages are kept on the phone. */
+const MAX_WITH_STEPS = 5
+
+/** The collages that keep their steps: the ones changed last. */
+export function idsWithSteps(collages: readonly { id: string; changedAt: number }[]): Set<string> {
+  const latest = [...collages].sort((a, b) => b.changedAt - a.changedAt).slice(0, MAX_WITH_STEPS)
+  return new Set(latest.map(({ id }) => id))
+}
+
+/** Every state once: the undone ones too. */
+export function allStates<T>({ past, present, future }: History<T>): T[] {
+  return [...past, present, ...future]
+}
+
 /** Adds one step. A state that is the same object as the present one is not a change. */
 export function addStep<T>(history: History<T>, next: T): History<T> {
   if (next === history.present) return history
@@ -34,7 +48,7 @@ export function redo<T>(history: History<T>): History<T> {
  * For photos that belong to one step, but are ready one after another.
  */
 export function changeStepsFrom<T>(history: History<T>, first: T, change: (state: T) => T): History<T> {
-  const states = [...history.past, history.present, ...history.future]
+  const states = allStates(history)
   const start = states.indexOf(first)
   if (start === -1) return history
   const changed = states.map((state, index) => (index < start ? state : change(state)))

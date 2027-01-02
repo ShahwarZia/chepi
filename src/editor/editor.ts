@@ -42,7 +42,8 @@ import { openPhoto, type OpenedPhoto } from '../photos/openPhoto'
 import { PictureUrls } from '../photos/PictureUrls'
 import type { StickerGroup } from '../stickers/library'
 import { isFontLoaded, loadFont, measureText } from '../text/fonts'
-import { isStorageFull, loadImported, loadPicture, loadRecent, type NewInLists, saveCollage, type StoredCollage } from '../storage/database'
+import { isStorageFull, loadImported, loadPicture, loadRecent, loadWithSteps, type NewInLists, saveCollage, type StoredCollage } from '../storage/database'
+import { useLibraryStore } from '../storage/library'
 import { useStickerListsStore } from '../storage/stickerLists'
 import { useAppStore } from '../ui/app'
 
@@ -60,6 +61,7 @@ export type Mode = 'pictures' | 'frames' | 'stickers' | 'text'
 /** The open collage, its history and the photos that are still being opened. */
 export const useEditorStore = defineStore('editor', () => {
   const app = useAppStore()
+  const library = useLibraryStore()
   const stickerLists = useStickerListsStore()
   const { t } = i18n.global
 
@@ -175,7 +177,10 @@ export const useEditorStore = defineStore('editor', () => {
   let id: string | null = null
   /** An untouched empty collage is not worth keeping. */
   let worthKeeping = false
-  let savedState: Collage | null = null
+  /** The whole history, because a late photo can also change only the undone steps. */
+  let savedHistory: History<Collage> | null = null
+  /** The collage at the start of this visit. Null if it is new. */
+  let opened: Collage | null = null
   let saving: Promise<void> = Promise.resolve()
   const unsavedPhotos = new Map<string, OpenedPhoto>()
   let unsavedInLists: NewInLists = { imported: [], recent: [] }
@@ -190,20 +195,22 @@ export const useEditorStore = defineStore('editor', () => {
   watch(history, () => void save(), { flush: 'sync' })
 
   function save(): Promise<void> {
-    const state = history.value?.present
-    if (!state || id === null || state === savedState) return saving
-    worthKeeping ||= !isEmpty(state)
+    const state = history.value
+    if (!state || id === null || state === savedHistory) return saving
+    worthKeeping ||= !isEmpty(state.present)
     if (!worthKeeping) return saving
-    savedState = state
-    saving = store({ id, changedAt: Date.now(), collage: state }, visit)
+    savedHistory = state
+    saving = store({ id, changedAt: Date.now(), collage: state.present }, state, visit)
     return saving
   }
 
-  async function store(stored: StoredCollage, thisVisit: number) {
+  async function store(stored: StoredCollage, state: History<Collage>, thisVisit: number) {
     const photos = [...unsavedPhotos.values()]
     const inLists = unsavedInLists
+    // Then a later change is already on its way and will try again with everything.
+    const isOutdated = () => visit !== thisVisit || savedHistory !== state
     try {
-      await saveCollage(stored, photos, inLists)
+      await saveCollage(stored, { history: state, photos, lists: inLists, isOutdated })
       if (inLists.recent.length > 0) void stickerLists.load()
       if (visit !== thisVisit) return
       for (const photo of photos) unsavedPhotos.delete(photo.id)
@@ -211,16 +218,15 @@ export const useEditorStore = defineStore('editor', () => {
         imported: unsavedInLists.imported.filter((sticker) => !inLists.imported.includes(sticker)),
         recent: unsavedInLists.recent.filter((sticker) => !inLists.recent.includes(sticker)),
       }
-      if (savedState === stored.collage) saveFailed.value = false
+      if (savedHistory === state) saveFailed.value = false
       if (!askedForStorage) {
         // Asks the phone not to delete the collages. It may say no, and the app works anyway.
         askedForStorage = true
         navigator.storage?.persist?.().catch(() => undefined)
       }
     } catch (error) {
-      // A later change is already on its way and will try again with everything.
-      if (visit !== thisVisit || savedState !== stored.collage) return
-      savedState = null
+      if (isOutdated()) return
+      savedHistory = null
       saveFailed.value = true
       app.tell(t(isStorageFull(error) ? 'messages.noSpace' : 'messages.notSaved'))
     }
@@ -279,27 +285,52 @@ export const useEditorStore = defineStore('editor', () => {
     smallUrls.clear()
   }
 
-  function open(stored: StoredCollage) {
+  async function open(chosen: StoredCollage) {
+    const thisVisit = ++visit
+    // The steps come first: a change before they are there would replace them.
+    const loaded = await loadWithSteps(chosen.id).catch(() => null)
+    if (visit !== thisVisit || app.screen !== 'start') return
+    library.stopOffer()
+    const { stored, history: steps } = loaded ?? { stored: chosen, history: null }
     id = stored.id
     worthKeeping = true
-    savedState = stored.collage
-    history.value = startHistory(stored.collage)
+    opened = stored.collage
+    savedHistory = steps ?? startHistory(stored.collage)
+    history.value = savedHistory
     mode.value = 'pictures'
     select(null)
     app.screen = 'editor'
-    for (const pictureId of pictureIds(stored.collage)) showPicture(pictureId)
+    showPictures()
   }
 
-  /** Loads a stored picture for the collage on the screen. */
-  function showPicture(pictureId: string) {
+  /** Steps can need pictures that were not on the screen yet. The next ones are loaded before they are needed. */
+  function showPictures() {
+    if (!history.value) return
+    const { past, present, future } = history.value
+    const load = (state: Collage | undefined, isVisible: boolean) => {
+      for (const pictureId of state ? pictureIds(state) : []) if (!urls.get(pictureId)) showPicture(pictureId, isVisible)
+    }
+    load(present, true)
+    load(past.at(-1), false)
+    load(future[0], false)
+  }
+
+  /** The user already knows about these. */
+  const missing = new Set<string>()
+
+  /** Loads a stored picture. A message about a problem only helps if the picture should be on the screen. */
+  function showPicture(pictureId: string, isVisible = true) {
     const thisVisit = visit
     loadPicture(pictureId, 'screen')
       .then((picture) => {
         if (visit !== thisVisit) return
         if (picture) urls.add(pictureId, picture)
-        else app.tell(t('messages.pictureMissing'))
+        else if (isVisible && !missing.has(pictureId)) {
+          missing.add(pictureId)
+          app.tell(t('messages.pictureMissing'))
+        }
       })
-      .catch(() => app.tell(t('messages.notLoaded')))
+      .catch(() => isVisible && app.tell(t('messages.notLoaded')))
   }
 
   /** Goes back to the start screen, but only when nothing would be lost. */
@@ -312,15 +343,23 @@ export const useEditorStore = defineStore('editor', () => {
     const thisVisit = visit
     await save()
     if (visit !== thisVisit) return
-    if (saveFailed.value) askingToLeave.value = true
-    else close()
+    if (saveFailed.value) {
+      askingToLeave.value = true
+      return
+    }
+    const last = { id, opened, history: history.value }
+    close()
+    if (last.id !== null && last.opened && last.history && last.history.present !== last.opened) {
+      library.offerDiscard({ id: last.id, opened: last.opened, history: last.history })
+    }
   }
 
   function close() {
     visit++
     id = null
     worthKeeping = false
-    savedState = null
+    savedHistory = null
+    opened = null
     unsavedPhotos.clear()
     unsavedInLists = { imported: [], recent: [] }
     saveFailed.value = false
@@ -333,6 +372,7 @@ export const useEditorStore = defineStore('editor', () => {
     writing.value = null
     history.value = null
     urls.clear()
+    missing.clear()
     smallUrls.clear()
     stickerGroup.value = 'recent'
     textGroup.value = 'font'
@@ -387,6 +427,7 @@ export const useEditorStore = defineStore('editor', () => {
     swapping.value = false
     const layoutId = collage.value?.layoutId
     if (history.value) history.value = step(history.value)
+    showPictures()
     // Another layout may not have a frame with this number.
     if (collage.value?.layoutId !== layoutId) selectedFrame.value = null
   }
@@ -453,7 +494,7 @@ export const useEditorStore = defineStore('editor', () => {
     waitingId.value = selectedWaiting.value === photoId ? null : photoId
   }
 
-  /** A tap on a place in the collage. Returns false if the place is empty and needs a photo. */
+  /** A tap on a place in the collage. Returns false if the tap should add photos there. */
   function tapSlot(slot: number): boolean {
     const waiting = selectedWaiting.value
     if (waiting !== null) {
@@ -462,7 +503,7 @@ export const useEditorStore = defineStore('editor', () => {
       return true
     }
     if (mode.value === 'frames') {
-      if (!collage.value?.slots[slot]) return false
+      if (collage.value?.arrangement.direction !== 'free') return false
       selectedFrame.value = slot
       change((state) => bringSlotToFront(state, slot))
       return true
